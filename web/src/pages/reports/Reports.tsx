@@ -1,0 +1,613 @@
+import type Decimal from 'decimal.js'
+import type { ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { scoped, useApp } from '../../app/useApp'
+import { addMonths, daysInMonth, parseISO, toISO } from '../../domain/dates'
+import { balanceSheet, cashFlow, generalLedger, profitLoss, trialBalance, type ReportSection } from '../../domain/reports'
+import type { Account } from '../../domain/types'
+import { useT } from '../../i18n'
+import { Button, cx, EmptyState, Field, Input, Notice, PageHeader, Panel, Select, table } from '../../ui/kit'
+import { AccountSelect, SOURCE_LABEL, sourceLink } from '../../ui/widgets'
+import { b, downloadExcel, n, type Cell } from './export'
+
+// ---------- shared pieces ----------
+
+function useRange(kind: 'range' | 'asof') {
+  const { db, companyId, today } = useApp()
+  const [params, setParams] = useSearchParams()
+  const fy = db.fiscalYears.find((f) => f.companyId === companyId && f.startDate <= today && f.endDate >= today)
+  const { y, m } = parseISO(today)
+  const monthStart = toISO(y, m, 1)
+  const from = params.get('from') ?? (kind === 'range' ? (fy?.startDate ?? monthStart) : '')
+  const to = params.get('to') ?? today
+  const set = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v)
+      else next.delete(k)
+    }
+    setParams(next, { replace: true })
+  }
+  const presets: Array<{ key: string; label: string; from: string; to: string }> = []
+  const last = addMonths(y, m, -1)
+  presets.push({ key: 'this_month', label: 'This month', from: monthStart, to: toISO(y, m, daysInMonth(y, m)) })
+  presets.push({ key: 'last_month', label: 'Last month', from: toISO(last.y, last.m, 1), to: toISO(last.y, last.m, daysInMonth(last.y, last.m)) })
+  if (fy) {
+    presets.push({ key: 'this_fy', label: 'This fiscal year', from: fy.startDate, to: fy.endDate })
+    const prev = db.fiscalYears.find((f) => f.companyId === companyId && f.endDate < fy.startDate && f.endDate >= toISO(parseISO(fy.startDate).y - 1, parseISO(fy.startDate).m, 1))
+    if (prev) presets.push({ key: 'last_fy', label: 'Last fiscal year', from: prev.startDate, to: prev.endDate })
+  }
+  return { from, to, set, presets, params }
+}
+
+function RangeFilter({ from, to, set, presets, asOf }: { from: string; to: string; set: (p: Record<string, string>) => void; presets: Array<{ key: string; label: string; from: string; to: string }>; asOf?: boolean }) {
+  const t = useT()
+  const current = presets.find((p) => (asOf ? p.to === to : p.from === from && p.to === to))?.key ?? 'custom'
+  return (
+    <div className="no-print mb-4 flex flex-wrap items-end gap-3">
+      <Field label={t('Period')} className="w-48">
+        {(id) => (
+          <Select
+            id={id}
+            value={current}
+            onChange={(e) => {
+              const p = presets.find((x) => x.key === e.target.value)
+              if (p) set(asOf ? { to: p.to } : { from: p.from, to: p.to })
+            }}
+          >
+            {presets.map((p) => (
+              <option key={p.key} value={p.key}>
+                {asOf ? t('End of {label}', { label: t(p.label).toLowerCase() }) : t(p.label)}
+              </option>
+            ))}
+            <option value="custom">{t('Custom')}</option>
+          </Select>
+        )}
+      </Field>
+      {!asOf && (
+        <Field label={t('From')} className="w-44">
+          {(id) => <Input id={id} type="date" value={from} onChange={(e) => set({ from: e.target.value })} />}
+        </Field>
+      )}
+      <Field label={asOf ? t('As of') : t('To')} className="w-44">
+        {(id) => <Input id={id} type="date" value={to} onChange={(e) => set({ to: e.target.value })} />}
+      </Field>
+    </div>
+  )
+}
+
+function ReportFrame({ title, period, filters, onExcel, children, check }: { title: string; period: string; filters: ReactNode; onExcel?: () => void; children: ReactNode; check?: ReactNode }) {
+  const t = useT()
+  const { company, can } = useApp()
+  return (
+    <>
+      <div className="no-print">
+        <PageHeader
+          back={{ to: '/reports', label: t('Reports') }}
+          title={title}
+          subtitle={period}
+          actions={
+            can('data.export') && (
+              <>
+                <Button onClick={() => window.print()}>{t('PDF / print')}</Button>
+                {onExcel && <Button onClick={onExcel}>{t('Excel')}</Button>}
+              </>
+            )
+          }
+        />
+        {filters}
+      </div>
+      <div className="mb-4 hidden print:block">
+        <p className="text-base font-semibold">{company?.name}</p>
+        <p className="text-lg font-semibold">{title}</p>
+        <p className="text-sm text-muted">{period} · IDR</p>
+      </div>
+      {check}
+      <Panel bodyClass="p-0">{children}</Panel>
+    </>
+  )
+}
+
+function glLink(accountId: string, from: string, to: string) {
+  return `/reports/general-ledger?account=${accountId}&from=${from}&to=${to}`
+}
+
+function Amount({ value, strong }: { value: Decimal; strong?: boolean }) {
+  const { money } = useApp()
+  return <span className={cx('num', strong && 'font-semibold', value.isNegative() && 'text-danger')}>{money(value)}</span>
+}
+
+function SectionRows({ section, from, to, title, noTotal }: { section: ReportSection; from: string; to: string; title: string; noTotal?: boolean }) {
+  const t = useT()
+  if (section.rows.length === 0) return null
+  return (
+    <>
+      <tr>
+        <td colSpan={2} className="px-4 pt-4 pb-1 text-xs font-semibold text-muted">
+          {title}
+        </td>
+      </tr>
+      {section.rows.map((r) => (
+        <tr key={r.account.id} className={table.row}>
+          <td className="py-1.5 pr-3 pl-7">
+            <Link to={glLink(r.account.id, from, to)} className="hover:text-brand hover:underline">
+              <span className="text-muted">{r.account.code}</span> {r.account.name}
+            </Link>
+          </td>
+          <td className="px-4 py-1.5 text-right">
+            <Amount value={r.amount} />
+          </td>
+        </tr>
+      ))}
+      {!noTotal && <tr>
+        <td className="border-t border-line py-1.5 pr-3 pl-7 font-medium">{t('Total {section}', { section: title.toLowerCase() })}</td>
+        <td className="border-t border-line px-4 py-1.5 text-right">
+          <Amount value={section.total} strong />
+        </td>
+      </tr>}
+    </>
+  )
+}
+
+function TotalRow({ label, value, strong = true, double }: { label: string; value: Decimal; strong?: boolean; double?: boolean }) {
+  return (
+    <tr className={cx('bg-canvas/60', double && 'border-b-4 border-double border-line-strong')}>
+      <td className={cx('px-4 py-2', strong && 'font-semibold')}>{label}</td>
+      <td className="px-4 py-2 text-right">
+        <Amount value={value} strong={strong} />
+      </td>
+    </tr>
+  )
+}
+
+function sectionCells(title: string, s: ReportSection, t: (k: string, p?: Record<string, string>) => string): Cell[][] {
+  if (!s.rows.length) return []
+  return [[b(title)], ...s.rows.map((r) => [`${r.account.code} ${r.account.name}`, n(r.amount)] as Cell[]), [b(t('Total {section}', { section: title.toLowerCase() })), n(s.total, true)]]
+}
+
+// ---------- Profit and loss (FR-100) ----------
+
+export function ProfitLossReport() {
+  const t = useT()
+  const { db, companyId, date, company } = useApp()
+  const r = useRange('range')
+  const pl = profitLoss(db, companyId, r.from, r.to)
+  const [revenue, cogs, expense, otherIncome, otherExpense] = pl.sections
+  const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
+  const empty = pl.sections.every((s) => s.rows.length === 0)
+  return (
+    <ReportFrame
+      title={t('Profit and loss')}
+      period={period}
+      filters={<RangeFilter {...r} />}
+      onExcel={() =>
+        downloadExcel(`profit-loss-${r.from}-${r.to}`, t('Profit and loss'), [
+          [b(company?.name ?? '')],
+          [b(t('Profit and loss')), period],
+          [],
+          ...sectionCells(t('Revenue'), revenue, t),
+          ...sectionCells(t('Cost of sales'), cogs, t),
+          [b(t('Gross profit')), n(pl.grossProfit, true)],
+          ...sectionCells(t('Operating expenses'), expense, t),
+          [b(t('Operating profit')), n(pl.operatingProfit, true)],
+          ...sectionCells(t('Other income'), otherIncome, t),
+          ...sectionCells(t('Other expenses'), otherExpense, t),
+          [b(t('Net profit')), n(pl.netProfit, true)],
+        ])
+      }
+    >
+      {empty ? (
+        <EmptyState title={t('No revenue or expenses posted in this period.')} body={t('Choose another period, or issue invoices and approve bills to see figures here.')} />
+      ) : (
+        <table className="w-full text-sm">
+          <tbody>
+            <SectionRows section={revenue} from={r.from} to={r.to} title={t('Revenue')} />
+            <SectionRows section={cogs} from={r.from} to={r.to} title={t('Cost of sales')} />
+            <TotalRow label={t('Gross profit')} value={pl.grossProfit} />
+            <SectionRows section={expense} from={r.from} to={r.to} title={t('Operating expenses')} />
+            <TotalRow label={t('Operating profit')} value={pl.operatingProfit} />
+            <SectionRows section={otherIncome} from={r.from} to={r.to} title={t('Other income')} />
+            <SectionRows section={otherExpense} from={r.from} to={r.to} title={t('Other expenses')} />
+            <TotalRow label={pl.netProfit.isNegative() ? t('Net loss') : t('Net profit')} value={pl.netProfit} double />
+          </tbody>
+        </table>
+      )}
+    </ReportFrame>
+  )
+}
+
+// ---------- Balance sheet (FR-101) ----------
+
+export function BalanceSheetReport() {
+  const t = useT()
+  const { db, companyId, date, company } = useApp()
+  const r = useRange('asof')
+  const bs = balanceSheet(db, companyId, r.to)
+  const fy = db.fiscalYears.find((f) => f.companyId === companyId && f.startDate <= r.to && f.endDate >= r.to)
+  const glFrom = fy?.startDate ?? r.to
+  const period = t('As of {date}', { date: date(r.to) })
+  const [current, fixed] = bs.assets
+  const [curLiab, ltLiab] = bs.liabilities
+  return (
+    <ReportFrame
+      title={t('Balance sheet')}
+      period={period}
+      filters={<RangeFilter {...r} asOf />}
+      check={!bs.balanced && <Notice tone="danger" className="mb-4">{t('Assets do not equal liabilities plus equity. Contact support: this should never happen.')}</Notice>}
+      onExcel={() =>
+        downloadExcel(`balance-sheet-${r.to}`, t('Balance sheet'), [
+          [b(company?.name ?? '')],
+          [b(t('Balance sheet')), period],
+          [],
+          ...sectionCells(t('Current assets'), current, t),
+          ...sectionCells(t('Fixed assets'), fixed, t),
+          [b(t('Total assets')), n(bs.totalAssets, true)],
+          [],
+          ...sectionCells(t('Current liabilities'), curLiab, t),
+          ...sectionCells(t('Long-term liabilities'), ltLiab, t),
+          [b(t('Total liabilities')), n(bs.totalLiabilities, true)],
+          ...sectionCells(t('Equity'), bs.equity, t).slice(0, -1),
+          [t('Current year earnings'), n(bs.currentEarnings)],
+          [b(t('Total equity')), n(bs.totalEquity, true)],
+          [b(t('Total liabilities and equity')), n(bs.totalLiabilities.plus(bs.totalEquity), true)],
+        ])
+      }
+    >
+      <table className="w-full text-sm">
+        <tbody>
+          <SectionRows section={current} from={glFrom} to={r.to} title={t('Current assets')} />
+          <SectionRows section={fixed} from={glFrom} to={r.to} title={t('Fixed assets')} />
+          <TotalRow label={t('Total assets')} value={bs.totalAssets} double />
+          <SectionRows section={curLiab} from={glFrom} to={r.to} title={t('Current liabilities')} />
+          <SectionRows section={ltLiab} from={glFrom} to={r.to} title={t('Long-term liabilities')} />
+          <TotalRow label={t('Total liabilities')} value={bs.totalLiabilities} />
+          <SectionRows section={bs.equity} from={glFrom} to={r.to} title={t('Equity')} noTotal />
+          <tr className={table.row}>
+            <td className="py-1.5 pr-3 pl-7">
+              {fy ? (
+                <Link to={`/reports/profit-loss?from=${fy.startDate}&to=${r.to}`} className="hover:text-brand hover:underline">
+                  {t('Current year earnings')}
+                </Link>
+              ) : (
+                t('Current year earnings')
+              )}
+              <p className="text-xs text-muted">{t('Profit not yet moved to Retained Earnings by a year-end close')}</p>
+            </td>
+            <td className="px-4 py-1.5 text-right">
+              <Amount value={bs.currentEarnings} />
+            </td>
+          </tr>
+          <TotalRow label={t('Total equity')} value={bs.totalEquity} />
+          <TotalRow label={t('Total liabilities and equity')} value={bs.totalLiabilities.plus(bs.totalEquity)} double />
+        </tbody>
+      </table>
+    </ReportFrame>
+  )
+}
+
+// ---------- Cash flow (FR-102) ----------
+
+export function CashFlowReport() {
+  const t = useT()
+  const { db, companyId, date, company } = useApp()
+  const r = useRange('range')
+  const cf = cashFlow(db, companyId, r.from, r.to)
+  const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
+  const lineRows = (lines: Array<{ account: Account; amount: Decimal }>) =>
+    lines.map((l) => (
+      <tr key={l.account.id} className={table.row}>
+        <td className="py-1.5 pr-3 pl-7">
+          <Link to={glLink(l.account.id, r.from, r.to)} className="hover:text-brand hover:underline">
+            {cashFlowLabel(t, l.account, l.amount)}
+          </Link>
+        </td>
+        <td className="px-4 py-1.5 text-right">
+          <Amount value={l.amount} />
+        </td>
+      </tr>
+    ))
+  const head = (label: string) => (
+    <tr>
+      <td colSpan={2} className="px-4 pt-4 pb-1 text-xs font-semibold text-muted">
+        {label}
+      </td>
+    </tr>
+  )
+  const cells = (lines: Array<{ account: Account; amount: Decimal }>): Cell[][] => lines.map((l) => [cashFlowLabel(t, l.account, l.amount), n(l.amount)])
+  return (
+    <ReportFrame
+      title={t('Cash flow statement')}
+      period={period}
+      filters={<RangeFilter {...r} />}
+      check={!cf.reconciled && <Notice tone="danger" className="mb-4">{t('The cash flow does not reconcile to the cash balances. Contact support: this should never happen.')}</Notice>}
+      onExcel={() =>
+        downloadExcel(`cash-flow-${r.from}-${r.to}`, t('Cash flow statement'), [
+          [b(company?.name ?? '')],
+          [b(t('Cash flow statement')), period],
+          [],
+          [b(t('Operating activities'))],
+          [t('Net profit'), n(cf.netProfit)],
+          ...cells(cf.operating),
+          [b(t('Net cash from operating activities')), n(cf.operatingTotal, true)],
+          [b(t('Investing activities'))],
+          ...cells(cf.investing),
+          [b(t('Net cash from investing activities')), n(cf.investingTotal, true)],
+          [b(t('Financing activities'))],
+          ...cells(cf.financing),
+          [b(t('Net cash from financing activities')), n(cf.financingTotal, true)],
+          [b(t('Net change in cash')), n(cf.netChange, true)],
+          [t('Cash at the start'), n(cf.openingCash)],
+          [b(t('Cash at the end')), n(cf.closingCash, true)],
+        ])
+      }
+    >
+      <table className="w-full text-sm">
+        <tbody>
+          {head(t('Operating activities'))}
+          <tr className={table.row}>
+            <td className="py-1.5 pr-3 pl-7">
+              <Link to={`/reports/profit-loss?from=${r.from}&to=${r.to}`} className="hover:text-brand hover:underline">
+                {t('Net profit')}
+              </Link>
+            </td>
+            <td className="px-4 py-1.5 text-right">
+              <Amount value={cf.netProfit} />
+            </td>
+          </tr>
+          {lineRows(cf.operating)}
+          <TotalRow label={t('Net cash from operating activities')} value={cf.operatingTotal} />
+          {head(t('Investing activities'))}
+          {lineRows(cf.investing)}
+          {cf.investing.length === 0 && <EmptyLine text={t('No investing activity')} />}
+          <TotalRow label={t('Net cash from investing activities')} value={cf.investingTotal} />
+          {head(t('Financing activities'))}
+          {lineRows(cf.financing)}
+          {cf.financing.length === 0 && <EmptyLine text={t('No financing activity')} />}
+          <TotalRow label={t('Net cash from financing activities')} value={cf.financingTotal} />
+          <TotalRow label={t('Net change in cash')} value={cf.netChange} />
+          <tr>
+            <td className="px-4 py-1.5">{t('Cash at the start')}</td>
+            <td className="px-4 py-1.5 text-right">
+              <Amount value={cf.openingCash} />
+            </td>
+          </tr>
+          <TotalRow label={t('Cash at the end')} value={cf.closingCash} double />
+        </tbody>
+      </table>
+    </ReportFrame>
+  )
+}
+
+function EmptyLine({ text }: { text: string }) {
+  return (
+    <tr>
+      <td colSpan={2} className="py-1.5 pl-7 text-muted">
+        {text}
+      </td>
+    </tr>
+  )
+}
+
+function cashFlowLabel(t: (k: string, p?: Record<string, string>) => string, a: Account, amount: Decimal): string {
+  const isAsset = a.type === 'asset'
+  const up = isAsset ? amount.isNegative() : amount.isPositive()
+  return t(up ? 'Increase in {account}' : 'Decrease in {account}', { account: a.name })
+}
+
+// ---------- Trial balance (FR-035, FR-103) ----------
+
+export function TrialBalanceReport() {
+  const t = useT()
+  const { db, companyId, date, company } = useApp()
+  const r = useRange('range')
+  const tb = trialBalance(db, companyId, r.from, r.to)
+  const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
+  const side = (v: Decimal, want: 'd' | 'c') => (want === 'd' ? (v.isPositive() ? v : null) : v.isNegative() ? v.abs() : null)
+  return (
+    <ReportFrame
+      title={t('Trial balance')}
+      period={period}
+      filters={<RangeFilter {...r} />}
+      check={
+        tb.rows.length > 0 && (
+          <Notice tone={tb.balanced ? 'ok' : 'danger'} className="mb-4">
+            {tb.balanced ? t('Balanced: total debits equal total credits.') : t('Not balanced. Contact support: this should never happen.')}
+          </Notice>
+        )
+      }
+      onExcel={() =>
+        downloadExcel(`trial-balance-${r.from}-${r.to}`, t('Trial balance'), [
+          [b(company?.name ?? '')],
+          [b(t('Trial balance')), period],
+          [],
+          [b(t('Code')), b(t('Account')), b(t('Opening')), b(t('Debit')), b(t('Credit')), b(t('Closing debit')), b(t('Closing credit'))],
+          ...tb.rows.map((row) => [row.account.code, row.account.name, n(row.opening), n(row.debit), n(row.credit), n(side(row.closing, 'd') ?? '0'), n(side(row.closing, 'c') ?? '0')] as Cell[]),
+          [b(t('Total')), '', '', n(tb.totalDebit, true), n(tb.totalCredit, true), n(tb.closingDebit, true), n(tb.closingCredit, true)],
+        ])
+      }
+    >
+      {tb.rows.length === 0 ? (
+        <EmptyState title={t('No posted entries yet.')} body={t('Post opening balances or a first transaction to see the trial balance.')} />
+      ) : (
+        <div className={table.wrap}>
+          <table className={table.table}>
+            <thead>
+              <tr>
+                <th className={table.th}>{t('Account')}</th>
+                <th className={table.thNum}>{t('Opening')}</th>
+                <th className={table.thNum}>{t('Debit')}</th>
+                <th className={table.thNum}>{t('Credit')}</th>
+                <th className={table.thNum}>{t('Closing debit')}</th>
+                <th className={table.thNum}>{t('Closing credit')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tb.rows.map((row) => {
+                const cd = side(row.closing, 'd')
+                const cc = side(row.closing, 'c')
+                return (
+                  <tr key={row.account.id} className={table.row}>
+                    <td className={table.td}>
+                      <Link to={glLink(row.account.id, r.from, r.to)} className="hover:text-brand hover:underline">
+                        <span className="text-muted">{row.account.code}</span> {row.account.name}
+                      </Link>
+                    </td>
+                    <td className={table.tdNum}>
+                      <Amount value={row.opening} />
+                    </td>
+                    <td className={table.tdNum}>{row.debit.isZero() ? '' : <Amount value={row.debit} />}</td>
+                    <td className={table.tdNum}>{row.credit.isZero() ? '' : <Amount value={row.credit} />}</td>
+                    <td className={table.tdNum}>{cd ? <Amount value={cd} /> : ''}</td>
+                    <td className={table.tdNum}>{cc ? <Amount value={cc} /> : ''}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-canvas/60 font-semibold">
+                <td className="px-3 py-2">{t('Total')}</td>
+                <td />
+                <td className="px-3 py-2 text-right">
+                  <Amount value={tb.totalDebit} strong />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={tb.totalCredit} strong />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={tb.closingDebit} strong />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={tb.closingCredit} strong />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      <p className="no-print border-t border-line px-3 py-2 text-xs text-muted">{t('Opening is shown debit-positive; a negative opening is a credit balance.')}</p>
+    </ReportFrame>
+  )
+}
+
+// ---------- General ledger (FR-034, FR-103) ----------
+
+export function GeneralLedgerReport() {
+  const t = useT()
+  const { db, companyId, date, company } = useApp()
+  const r = useRange('range')
+  const accountId = r.params.get('account') ?? scoped(db.accounts, companyId).sort((a, c) => a.code.localeCompare(c.code))[0]?.id ?? ''
+  const gl = accountId ? generalLedger(db, companyId, accountId, r.from, r.to) : undefined
+  const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
+  const contact = (id?: string) => (id ? db.contacts.find((c) => c.id === id)?.name : undefined)
+  return (
+    <ReportFrame
+      title={gl ? `${t('General ledger')}: ${gl.account.code} ${gl.account.name}` : t('General ledger')}
+      period={period}
+      filters={
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={t('Account')} className="w-80">
+            {(id) => <AccountSelect id={id} value={accountId} onChange={(v) => r.set({ account: v })} includeInactiveId={accountId} />}
+          </Field>
+          <RangeFilter {...r} />
+        </div>
+      }
+      onExcel={
+        gl &&
+        (() =>
+          downloadExcel(`ledger-${gl.account.code}-${r.from}-${r.to}`, gl.account.code, [
+            [b(company?.name ?? '')],
+            [b(`${t('General ledger')}: ${gl.account.code} ${gl.account.name}`), period],
+            [],
+            [b(t('Date')), b(t('Journal')), b(t('Memo')), b(t('Debit')), b(t('Credit')), b(t('Balance'))],
+            ['', '', t('Opening balance'), '', '', n(gl.opening)],
+            ...gl.entries.map((e) => [e.journal.entryDate, e.journal.number ?? '', e.journal.memo, n(e.debit), n(e.credit), n(e.running)] as Cell[]),
+            [b(t('Total')), '', '', n(gl.totalDebit, true), n(gl.totalCredit, true), n(gl.closing, true)],
+          ]))
+      }
+    >
+      {!gl ? (
+        <EmptyState title={t('Choose an account.')} />
+      ) : (
+        <div className={table.wrap}>
+          <table className={table.table}>
+            <thead>
+              <tr>
+                <th className={table.th}>{t('Date')}</th>
+                <th className={table.th}>{t('Journal')}</th>
+                <th className={table.th}>{t('Memo')}</th>
+                <th className={table.th}>{t('Source')}</th>
+                <th className={table.thNum}>{t('Debit')}</th>
+                <th className={table.thNum}>{t('Credit')}</th>
+                <th className={table.thNum}>{t('Balance')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className={cx(table.td, 'text-muted')} colSpan={6}>
+                  {t('Opening balance')}
+                </td>
+                <td className={table.tdNum}>
+                  <Amount value={gl.opening} />
+                </td>
+              </tr>
+              {gl.entries.map((e) => {
+                const src = sourceLink(db, e.journal)
+                return (
+                  <tr key={e.line.id} className={table.row}>
+                    <td className={cx(table.td, 'num')}>{date(e.journal.entryDate)}</td>
+                    <td className={table.td}>
+                      <Link to={`/journals/${e.journal.id}`} className="text-brand hover:underline">
+                        {e.journal.number}
+                      </Link>
+                    </td>
+                    <td className={table.td}>
+                      {e.journal.memo}
+                      {(e.line.description || e.line.contactId) && <p className="text-xs text-muted">{[e.line.description, contact(e.line.contactId)].filter(Boolean).join(' · ')}</p>}
+                    </td>
+                    <td className={cx(table.td, 'text-muted')}>
+                      {src ? (
+                        <Link to={src.to} className="hover:text-brand hover:underline">
+                          {t(SOURCE_LABEL[e.journal.sourceType])} {src.label}
+                        </Link>
+                      ) : (
+                        t(SOURCE_LABEL[e.journal.sourceType])
+                      )}
+                    </td>
+                    <td className={table.tdNum}>{e.debit.isZero() ? '' : <Amount value={e.debit} />}</td>
+                    <td className={table.tdNum}>{e.credit.isZero() ? '' : <Amount value={e.credit} />}</td>
+                    <td className={table.tdNum}>
+                      <Amount value={e.running} />
+                    </td>
+                  </tr>
+                )
+              })}
+              {gl.entries.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-3 py-4 text-muted">
+                    {t('No entries in this period.')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="bg-canvas/60 font-semibold">
+                <td className="px-3 py-2" colSpan={4}>
+                  {t('Closing balance')}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={gl.totalDebit} strong />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={gl.totalCredit} strong />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <Amount value={gl.closing} strong />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </ReportFrame>
+  )
+}

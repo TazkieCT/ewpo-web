@@ -1,0 +1,401 @@
+import Decimal from 'decimal.js'
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { createBankAccount, recordCash, updateBankAccount, voidCash, type BankAccountInput } from '../../api/cash'
+import { scoped, useApp } from '../../app/useApp'
+import { addDays } from '../../domain/dates'
+import { accountTotals, generalLedger, normalBalance } from '../../domain/reports'
+import { D } from '../../domain/money'
+import type { BankAccount } from '../../domain/types'
+import { useT } from '../../i18n'
+import { Button, cx, Dl, EmptyState, ErrorNotice, Field, fieldErrors, Input, LinkButton, Modal, MoneyInput, MoneyText, Notice, PageHeader, Panel, ReasonDialog, Select, StatusBadge, table, useAction } from '../../ui/kit'
+import { useToast } from '../../ui/toast'
+import { AccountSelect, Attachments, JournalRef, SOURCE_LABEL, sourceLink } from '../../ui/widgets'
+
+const TYPE_TITLE = { in: 'Money received', out: 'Money spent', transfer: 'Transfer between accounts' } as const
+
+export function CashPage() {
+  const t = useT()
+  const { db, companyId, today, can, date } = useApp()
+  const [params, setParams] = useSearchParams()
+  const [editing, setEditing] = useState<BankAccount | 'new' | null>(null)
+  const banks = scoped(db.bankAccounts, companyId)
+  const totals = accountTotals(db, companyId, { to: today })
+  const selected = banks.find((b) => b.id === params.get('account')) ?? banks.find((b) => b.isActive)
+  const from = params.get('from') ?? addDays(today, -30)
+  const ledger = selected ? generalLedger(db, companyId, selected.accountId, from, today) : undefined
+  const balance = (b: BankAccount) => {
+    const a = db.accounts.find((x) => x.id === b.accountId)!
+    return normalBalance(a, totals.get(a.id))
+  }
+  const total = banks.filter((b) => b.isActive).reduce((acc, b) => acc.plus(balance(b)), new Decimal(0))
+  return (
+    <>
+      <PageHeader
+        title={t('Cash and bank')}
+        actions={
+          can('cash.create') && (
+            <>
+              <LinkButton to="/cash/new?type=transfer">{t('Transfer')}</LinkButton>
+              <LinkButton to="/cash/new?type=in">{t('Money received')}</LinkButton>
+              <LinkButton to="/cash/new?type=out" variant="primary">
+                {t('Money spent')}
+              </LinkButton>
+            </>
+          )
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <Panel
+          title={t('Accounts')}
+          actions={
+            can('bankaccounts.edit') && (
+              <Button size="sm" onClick={() => setEditing('new')}>
+                {t('Add account')}
+              </Button>
+            )
+          }
+          bodyClass="p-0"
+        >
+          <ul className="divide-y divide-line">
+            {banks.map((b) => (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  onClick={() => setParams({ account: b.id })}
+                  className={cx('flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm hover:bg-canvas', selected?.id === b.id && 'bg-brand-soft', !b.isActive && 'text-faint')}
+                  aria-current={selected?.id === b.id}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{b.name}</span>
+                    <span className="block truncate text-xs text-muted">{[b.bankName, b.accountNumber].filter(Boolean).join(' · ') || (b.isActive ? '' : t('Inactive'))}</span>
+                  </span>
+                  <MoneyText value={balance(b)} className={balance(b).isNegative() ? 'text-danger' : ''} />
+                </button>
+              </li>
+            ))}
+            <li className="flex items-center justify-between bg-canvas/60 px-4 py-2.5 text-sm font-semibold">
+              <span>{t('Total')}</span>
+              <MoneyText value={total} />
+            </li>
+          </ul>
+        </Panel>
+
+        {selected && ledger && (
+          <Panel
+            title={selected.name}
+            actions={
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-muted" htmlFor="cash-from">
+                  {t('From')}
+                </label>
+                <Input id="cash-from" type="date" className="h-8 w-40" value={from} onChange={(e) => setParams({ account: selected.id, from: e.target.value })} />
+                {can('bankaccounts.edit') && (
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(selected)}>
+                    {t('Edit')}
+                  </Button>
+                )}
+              </div>
+            }
+            bodyClass="p-0"
+          >
+            {ledger.entries.length === 0 ? (
+              <EmptyState title={t('No movements since {date}.', { date: date(from) })} body={t('Payments, cash transactions and transfers for this account show up here.')} />
+            ) : (
+              <div className={table.wrap}>
+                <table className={table.table}>
+                  <thead>
+                    <tr>
+                      <th className={table.th}>{t('Date')}</th>
+                      <th className={table.th}>{t('Description')}</th>
+                      <th className={table.thNum}>{t('In')}</th>
+                      <th className={table.thNum}>{t('Out')}</th>
+                      <th className={table.thNum}>{t('Balance')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className={cx(table.td, 'text-muted')} colSpan={4}>
+                        {t('Opening balance')}
+                      </td>
+                      <td className={table.tdNum}>
+                        <MoneyText value={ledger.opening} />
+                      </td>
+                    </tr>
+                    {ledger.entries.map((e) => {
+                      const src = sourceLink(db, e.journal)
+                      return (
+                        <tr key={e.line.id} className={table.row}>
+                          <td className={cx(table.td, 'num')}>{date(e.journal.entryDate)}</td>
+                          <td className={table.td}>
+                            <Link to={src?.to ?? `/journals/${e.journal.id}`} className="hover:text-brand hover:underline">
+                              {e.journal.memo}
+                            </Link>
+                            <p className="text-xs text-muted">{t(SOURCE_LABEL[e.journal.sourceType])}</p>
+                          </td>
+                          <td className={table.tdNum}>{e.debit.isZero() ? '' : <MoneyText value={e.debit} />}</td>
+                          <td className={table.tdNum}>{e.credit.isZero() ? '' : <MoneyText value={e.credit} />}</td>
+                          <td className={table.tdNum}>
+                            <MoneyText value={e.running} />
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+        )}
+      </div>
+      <Notice tone="info" className="mt-4">
+        {t('Bank statement import and reconciliation arrive in Phase 2.')}
+      </Notice>
+      {editing && <BankAccountModal account={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+function BankAccountModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
+  const t = useT()
+  const toast = useToast()
+  const [form, setForm] = useState<BankAccountInput & { isActive: boolean }>({ kind: 'bank', name: account?.name ?? '', bankName: account?.bankName ?? '', accountNumber: account?.accountNumber ?? '', isActive: account?.isActive ?? true })
+  const action = useAction()
+  const errors = fieldErrors(t, action.error)
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={account ? t('Edit {name}', { name: account.name }) : t('Add cash or bank account')}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
+          <Button
+            variant="primary"
+            disabled={action.pending}
+            onClick={async () => {
+              const ok = await action.run(async () => {
+                if (account) await updateBankAccount(account.id, form)
+                else await createBankAccount(form)
+                return true
+              })
+              if (ok) {
+                toast(t('Saved'))
+                onClose()
+              }
+            }}
+          >
+            {t('Save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {!account && (
+          <Field label={t('Kind')} className="sm:col-span-2">
+            {(id) => (
+              <Select id={id} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'cash' | 'bank' })}>
+                <option value="bank">{t('Bank account')}</option>
+                <option value="cash">{t('Cash box or petty cash')}</option>
+              </Select>
+            )}
+          </Field>
+        )}
+        <Field label={t('Name')} required error={errors.name} className="sm:col-span-2">
+          {(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('For example: BCA operational')} />}
+        </Field>
+        <Field label={t('Bank')}>{(id) => <Input id={id} value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />}</Field>
+        <Field label={t('Account number')}>{(id) => <Input id={id} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />}</Field>
+        {account && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+            {t('Active')}
+          </label>
+        )}
+      </div>
+      {!account && <p className="mt-3 text-xs text-muted">{t('A ledger account is created for it automatically in the chart of accounts.')}</p>}
+      {!Object.keys(errors).length && <ErrorNotice error={action.error} className="mt-3" />}
+    </Modal>
+  )
+}
+
+// UC-13 and UC-14.
+export function CashForm() {
+  const t = useT()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [params] = useSearchParams()
+  const { db, companyId, today, money } = useApp()
+  const type = (['in', 'out', 'transfer'].includes(params.get('type') ?? '') ? params.get('type') : 'out') as 'in' | 'out' | 'transfer'
+  const banks = scoped(db.bankAccounts, companyId).filter((b) => b.isActive)
+  const [date, setDate] = useState(today)
+  const isBank = (b: BankAccount) => db.accounts.find((a) => a.id === b.accountId)?.subtype === 'bank'
+  const [bankAccountId, setBankAccountId] = useState((banks.find(isBank) ?? banks[0])?.id ?? '')
+  const [toBankAccountId, setToBankAccountId] = useState(banks.find((b) => b.id !== (banks.find(isBank) ?? banks[0])?.id)?.id ?? '')
+  const [counterAccountId, setCounterAccountId] = useState('')
+  const [amount, setAmount] = useState('')
+  const [memo, setMemo] = useState('')
+  const action = useAction()
+  const errors = fieldErrors(t, action.error)
+  const source = banks.find((b) => b.id === bankAccountId)
+  const sourceAccount = source ? db.accounts.find((a) => a.id === source.accountId) : undefined
+  const available = sourceAccount ? normalBalance(sourceAccount, accountTotals(db, companyId, { to: date }).get(sourceAccount.id)) : undefined
+  const short = type !== 'in' && available !== undefined && amount !== '' && D(amount).greaterThan(available)
+
+  return (
+    <>
+      <PageHeader title={t(TYPE_TITLE[type])} back={{ to: '/cash', label: t('Cash and bank') }} />
+      <div className="mb-4 flex gap-1" role="tablist">
+        {(['out', 'in', 'transfer'] as const).map((k) => (
+          <Link key={k} to={`/cash/new?type=${k}`} role="tab" aria-selected={type === k} className={cx('rounded-md px-3 py-1.5 text-sm', type === k ? 'bg-ink text-white' : 'text-muted hover:bg-surface hover:text-ink')}>
+            {t(TYPE_TITLE[k])}
+          </Link>
+        ))}
+      </div>
+      <Panel className="max-w-2xl">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('Date')} required error={errors.date}>
+            {(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+          </Field>
+          <Field label={t('Amount')} required error={errors.amount}>
+            {(id) => <MoneyInput id={id} value={amount} onChange={setAmount} />}
+          </Field>
+          <Field label={type === 'in' ? t('Received into') : type === 'out' ? t('Paid from') : t('From account')} required>
+            {(id) => (
+              <Select id={id} value={bankAccountId} onChange={(e) => setBankAccountId(e.target.value)}>
+                {banks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {type === 'transfer' ? (
+            <Field label={t('To account')} required error={errors.toBankAccountId}>
+              {(id) => (
+                <Select id={id} value={toBankAccountId} onChange={(e) => setToBankAccountId(e.target.value)}>
+                  <option value="">{t('Choose account')}</option>
+                  {banks
+                    .filter((b) => b.id !== bankAccountId)
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </Field>
+          ) : (
+            <Field label={type === 'in' ? t('What is it for? (income account)') : t('What was it for? (expense account)')} required error={errors.counterAccountId}>
+              {(id) => (
+                <AccountSelect
+                  id={id}
+                  value={counterAccountId}
+                  onChange={setCounterAccountId}
+                  placeholder={t('Choose category')}
+                  types={type === 'in' ? ['revenue', 'liability', 'equity', 'asset'] : ['expense', 'asset', 'liability', 'equity']}
+                  exclude={(a) => ['cash', 'bank', 'receivable', 'payable'].includes(a.subtype)}
+                />
+              )}
+            </Field>
+          )}
+          <Field label={t('Description')} required error={errors.memo} className="sm:col-span-2">
+            {(id) => <Input id={id} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={type === 'out' ? t('For example: office electricity, November') : type === 'in' ? t('For example: bank interest') : t('For example: top up petty cash')} />}
+          </Field>
+        </div>
+        {short && source && available && (
+          <Notice tone="warn" className="mt-3">
+            {t('This is more than the {balance} recorded in {account} on that date. Check that you picked the right account, or record the money coming in first.', { balance: money(available), account: source.name })}
+          </Notice>
+        )}
+        {type !== 'transfer' && (
+          <p className="mt-3 text-xs text-muted">
+            {type === 'in' ? t('Money from a customer for an invoice? Use Receive payment instead, so the invoice is marked paid.') : t('Paying a vendor bill? Use Pay vendor instead, so the bill is marked paid.')}
+          </p>
+        )}
+        {!Object.keys(errors).length && <ErrorNotice error={action.error} className="mt-3" />}
+        <div className="mt-5 flex justify-end border-t border-line pt-4">
+          <Button
+            variant="primary"
+            disabled={action.pending}
+            onClick={async () => {
+              const res = await action.run(() => recordCash({ type, date, bankAccountId, counterAccountId, toBankAccountId, amount, memo }))
+              if (res) {
+                toast(t('{number} recorded', { number: res.number }))
+                navigate(`/cash/${res.id}`)
+              }
+            }}
+          >
+            {t('Save')}
+          </Button>
+        </div>
+      </Panel>
+    </>
+  )
+}
+
+export function CashDetail() {
+  const t = useT()
+  const toast = useToast()
+  const { id } = useParams()
+  const { db, companyId, can, date } = useApp()
+  const [voiding, setVoiding] = useState(false)
+  const txn = db.cashTransactions.find((c) => c.id === id && c.companyId === companyId)
+  if (!txn) return <Notice tone="warn">{t('Transaction not found.')}</Notice>
+  const bank = (bid?: string) => db.bankAccounts.find((b) => b.id === bid)?.name
+  const counter = txn.counterAccountId ? db.accounts.find((a) => a.id === txn.counterAccountId) : undefined
+  return (
+    <>
+      <PageHeader
+        back={{ to: '/cash', label: t('Cash and bank') }}
+        title={
+          <span className="flex items-center gap-3">
+            {txn.number} <StatusBadge status={txn.status} />
+          </span>
+        }
+        subtitle={t(TYPE_TITLE[txn.type])}
+        actions={
+          txn.status === 'posted' &&
+          can('documents.void') && (
+            <Button variant="danger" onClick={() => setVoiding(true)}>
+              {t('Void')}
+            </Button>
+          )
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <Panel title={t('Details')}>
+          <Dl
+            items={[
+              [t('Date'), date(txn.date)],
+              [t('Amount'), <MoneyText key="a" value={txn.amount} strong />],
+              [txn.type === 'in' ? t('Received into') : txn.type === 'out' ? t('Paid from') : t('From account'), bank(txn.bankAccountId)],
+              ...(txn.type === 'transfer'
+                ? ([[t('To account'), bank(txn.toBankAccountId)]] as Array<[string, React.ReactNode]>)
+                : ([[t('Category'), counter ? `${counter.code} ${counter.name}` : '']] as Array<[string, React.ReactNode]>)),
+              [t('Description'), txn.memo],
+              [t('Journal'), <JournalRef key="j" journalId={txn.journalId} />],
+              ...(txn.voidJournalId ? ([[t('Void journal'), <JournalRef key="vj" journalId={txn.voidJournalId} />]] as Array<[string, React.ReactNode]>) : []),
+            ]}
+          />
+        </Panel>
+        <Panel title={t('Receipt')}>
+          <Attachments entityType="cash" entityId={txn.id} canEdit={can('documents.create')} />
+        </Panel>
+      </div>
+      <ReasonDialog
+        open={voiding}
+        onClose={() => setVoiding(false)}
+        title={t('Void {number}', { number: txn.number })}
+        description={t('Voiding posts a reversing journal on the same date.')}
+        label={t('Reason')}
+        confirmLabel={t('Void')}
+        onConfirm={async (reason) => {
+          await voidCash(txn.id, reason)
+          toast(t('Transaction voided'))
+        }}
+      />
+    </>
+  )
+}
