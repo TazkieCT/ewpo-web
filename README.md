@@ -1,6 +1,6 @@
 # Ewpo: Documentation
 
-Ewpo is a web-based accounting and bookkeeping application for companies. This branch (`docs`) holds the product documentation. It contains no application code.
+Ewpo is a web-based accounting and bookkeeping application for companies. The product documentation is in [`docs/`](docs). The frontend lives in [`web/`](web); see [web/README.md](web/README.md) to run it.
 
 ## Contents
 

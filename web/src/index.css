@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+/* Ewpo design tokens.
+   Light theme: the product is a daily data-entry and reading tool for
+   non-accountants, so long sessions on bright office screens decide it.
+   One brand colour (deep green: money and "balanced") carries primary actions
+   and the active nav item only. Status colours are reserved for document
+   states. System font stack: no web-font download, which helps NFR-001. */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-ink: #1b2421;
+  --color-muted: #5b6662;
+  --color-faint: #8a948f;
+  --color-line: #dfe3e0;
+  --color-line-strong: #c5ccc8;
+  --color-canvas: #f5f6f4;
+  --color-surface: #ffffff;
+  --color-brand: #1d5c46;
+  --color-brand-hover: #164a38;
+  --color-brand-soft: #e5efea;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-warn: #9a4a06;
+  --color-warn-soft: #fdf1e3;
+  --color-ok: #1d6b3a;
+  --color-ok-soft: #e6f3eb;
+  --color-info: #1f4f7a;
+  --color-info-soft: #e7eff7;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+html {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(27 36 33 / 0.45);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: white;
+  }
+}
