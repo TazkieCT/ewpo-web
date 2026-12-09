@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Product | Ewpo, a web-based accounting and bookkeeping application |
-| Version | 0.1 (Draft) |
+| Version | 0.2 (Draft, updated after competitor and tax research) |
 | Status | In review |
 | Primary market | Indonesia |
 
@@ -20,6 +20,27 @@ Small and mid-sized companies in Indonesia often:
 - Struggle with tax-related bookkeeping (VAT, withholding tax).
 - Lack real-time visibility of cash, receivables, and payables.
 - Rely on an outside accountant, so reports arrive late.
+
+### 2.1 Competitive Landscape
+
+Research done in December 2026 from vendor sites and review sites. Prices change often and most sources are written by the vendors themselves, so every number below must be re-checked on the official pricing pages before it is used in a business decision.
+
+| Product | Entry price (monthly, early 2025 to 2026) | Capabilities found in research |
+|---------|------------------------------------------|--------------------------------|
+| [Jurnal by Mekari](https://www.jurnal.id/id/harga-software-akuntansi-paket-jual/) | About Rp359,000 (Essentials) | AI bank reconciliation, receipt photo/invoice upload with automatic entry (OCR), VAT and withholding tax through Mekari Klikpajak, an official tax-service partner of the tax authority, and AI-based features |
+| [Accurate Online](https://accurate.id/online/fitur/) | About Rp277,500 (Basic) | Bank statement import and auto-matching (SmartLink e-Banking, included in the plan), invoices with payment links (SmartLink e-Payment), e-Faktur integration (SmartLink Tax), the Ailita AI assistant, and extra cost per user or add-on |
+| Kledo | About Rp149,000 to Rp159,000 (Pro) | Simple income and expense recording, automatic reports, invoice management, marketplace integration for small businesses |
+| Zahir Online | About Rp899,000 (Professional) | Accounting module only, positioned as one of the pricier options |
+
+Sources: [Accurate vs Jurnal comparison](https://accurate.id/akuntansi/accurate-vs-jurnal/), [HashMicro software comparison](https://www.hashmicro.com/id/blog/accurate-vs-jurnal-software-akuntansi-terbaik/), [Quasa pricing note](https://quasa.io/id/media/jurnal-atau-accurate-online-biaya-cabang-dapat-membalik-paket-termurah), [Mekari community review](https://community.mekari.com/?p=2294). Kledo and Zahir details are thinner than the others and come from third-party summaries only.
+
+### 2.2 Implications for Ewpo
+
+1. **Baseline expectations are high.** Bank import with auto-matching, OCR, payment links, and tax integration are already normal in the market. They stay in Phase 2 but must not slip to Phase 3.
+2. **Tax is a purchase criterion in Indonesia**, not a bonus. Competitors integrate with official tax-service partners. The Coretax-compatible export moves from P2 to P1 (FR-093).
+3. **Payment links** move from P2 to P1 (FR-069), because at least one major competitor already ships them in its standard plan.
+4. **Where Ewpo can differ:** simple language for non-accountants, a fast onboarding wizard, transparent flat pricing without per-user or per-add-on surprises, and a strict audit trail with period locking. These are positioning ideas to test with beta users, not proven advantages.
+5. **Price band:** the market spans roughly Rp150,000 to Rp900,000 per month at entry level. Pricing is still an open question (section 14).
 
 ## 3. Goals and Non-Goals
 
@@ -57,10 +78,10 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | Auth and users | Login, roles | 2FA, multi-company | SSO |
 | Core accounting | CoA, journals, ledger, periods | Recurring journals, multi-currency | Fixed assets |
 | Cash and bank | Cash in/out, accounts, transfers | Statement import, reconciliation | Bank feeds |
-| Sales | Customers, invoices, payments | Quotes, credit notes, aging | Recurring invoices, payment links |
+| Sales | Customers, invoices, payments | Quotes, credit notes, aging, payment links | Recurring invoices |
 | Purchases | Vendors, bills, payments | POs, debit notes, aging | Approval workflows |
 | Inventory | n/a | Products, stock movement | Costing methods |
-| Tax | n/a | VAT, withholding tax | e-Faktur export |
+| Tax | n/a | VAT (including DPP nilai lain), withholding tax, Coretax-compatible export | Direct Coretax/tax-service-partner integration |
 | Reports | P&L, balance sheet, cash flow, ledger | Comparisons, per-branch | Custom builder |
 | Dashboard | Core KPIs | Trends | Ratios, budget vs actual |
 | Extras | Audit trail, export | OCR receipts, import | API, AI assistant |
@@ -142,7 +163,8 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-065 | Voiding an invoice posts a reversing journal. | P0 |
 | FR-066 | Quotes, sales orders, and credit notes. | P1 |
 | FR-067 | Receivable aging report and automatic payment reminders. | P1 |
-| FR-068 | Recurring invoices and online payment links. | P2 |
+| FR-068 | Recurring invoices. | P2 |
+| FR-069 | Online payment links on invoices (through a payment gateway partner). | P1 |
 
 ### 6.8 Purchases (Accounts Payable)
 
@@ -170,10 +192,10 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-090 | Configure tax rates (for example VAT 11%). | P1 |
-| FR-091 | Apply VAT on invoice and bill lines, with a tax-inclusive or tax-exclusive option. | P1 |
+| FR-090 | Configure tax rates. VAT defaults to the statutory 12% with the DPP nilai lain method (tax base of 11/12 of the price, an effective 11% for general goods and services). Luxury goods use the full tax base. All values must be editable because the rules change. | P1 |
+| FR-091 | Apply VAT on invoice and bill lines, with a tax-inclusive or tax-exclusive option, and calculate the DPP automatically, since Coretax did not calculate it automatically as of the sources reviewed. | P1 |
 | FR-092 | Withholding tax (PPh 21, 23, 4(2)) on transactions. | P1 |
-| FR-093 | Tax summary report and e-Faktur compatible export. | P2 |
+| FR-093 | Tax summary report and a tax invoice export compatible with Coretax (XML upload). The old e-Faktur Desktop format is no longer the target. | P1 |
 
 ### 6.11 Reports
 
@@ -278,7 +300,8 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 | Risk | Impact | Mitigation |
 |------|--------|-----------|
 | Accounting logic errors | High | Automated tests on journal rules, review by a qualified accountant |
-| Tax regulation changes | Medium | Configurable tax rates, advisor review |
+| Tax regulation changes (for example the PPN 12% and DPP nilai lain rules, and Coretax behavior) | Medium | Configurable tax rates and tax base, advisor review, check DJP release notes before each tax release |
+| Established competitors with deep feature sets and tax-partner integrations | High | Focus on simplicity, onboarding speed, and transparent pricing. Ship bank import, OCR, payment links, and Coretax export on time in Phase 2 |
 | Data loss or leak | High | Backups, encryption, tenant isolation tests, security review |
 | Scope creep into ERP | Medium | Strict phase gates, MVP-first |
 | Low adoption by non-accountants | Medium | Simple UI language, templates, onboarding wizard |
@@ -288,7 +311,8 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 1. Is the first release aimed at small businesses or mid-sized companies?
 2. Is the cash basis required in v1, or is accrual only enough?
 3. Which payment gateways (if any) should be integrated first?
-4. What is the pricing model (per company, per user, or tiered)?
+4. What is the pricing model (per company, per user, or tiered)? Competitor entry prices run from about Rp150,000 to Rp900,000 per month, and some charge per user or per add-on.
 5. Is on-premise deployment ever required?
 6. Which tax features are needed at launch versus later?
-7. Is an Indonesian-language UI required at launch?
+7. Is an Indonesian-language UI required at launch? Proposed answer: yes. The MVP frontend already defaults to Indonesian with English available.
+8. Which tax-service partner (or direct Coretax route) will be used for tax invoice submission? Competitors rely on official partners of the tax authority.

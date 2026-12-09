@@ -95,10 +95,10 @@ gantt
     Hardening and beta              :         p1e, 2027-05-11, 21d
 
     section Phase 2: Growth
-    Tax and multi-currency          :         p2a, 2027-06-01, 35d
+    Tax (VAT, Coretax export), multi-currency :   p2a, 2027-06-01, 35d
     Bank import and reconciliation  :         p2b, 2027-07-06, 28d
     Inventory and PO                :         p2c, 2027-08-03, 35d
-    OCR and notifications           :         p2d, 2027-09-07, 28d
+    OCR, payment links, notifications :       p2d, 2027-09-07, 28d
 
     section Phase 3: Advanced
     API and integrations            :         p3a, 2027-10-05, 35d
@@ -118,7 +118,8 @@ Dates are indicative and will be revised after the team and stack are confirmed.
 - At least 5 beta companies have used it for one full month-end close.
 
 ### Phase 2
-- Tax module reviewed with a tax advisor.
+- Tax module reviewed with a tax advisor, and the Coretax export checked against the current tax authority specification.
+- Bank import, OCR, and payment links available, since competitors already offer them.
 - Bank reconciliation reduces reconciliation time by 50% in beta feedback.
 
 ### Phase 3

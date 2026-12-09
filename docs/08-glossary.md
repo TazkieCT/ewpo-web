@@ -44,11 +44,15 @@
 | Term | Meaning |
 |------|---------|
 | NPWP | Tax identification number. |
-| PPN (VAT) | Value-added tax, currently 11% for general taxable goods and services. Confirm current rates with a tax advisor. |
+| PPN (VAT) | Value-added tax. The statutory rate is 12%, but for general goods and services the effective burden stays at 11% through DPP nilai lain. Luxury goods are taxed at 12% of the full tax base. Confirm current rules with a tax advisor. |
+| DPP | Tax base (Dasar Pengenaan Pajak), the amount the VAT rate is applied to. |
+| DPP nilai lain | Alternative tax base. For general goods and services it is 11/12 of the selling price, entered on Coretax with transaction code 04. |
 | PPh 21 | Income tax on employee and individual income. |
 | PPh 23 | Withholding tax on certain services, dividends, and royalties. |
 | PPh 4(2) | Final income tax on certain income types, such as rent. |
-| e-Faktur | The electronic tax invoice system operated by the tax authority. |
+| e-Faktur | The electronic tax invoice system operated by the tax authority. Now being replaced by Coretax. |
+| Coretax | The tax authority's current administration system, where tax invoices are created or uploaded by XML. |
+| PJAP | Official tax application service provider appointed by the tax authority, used by accounting software to integrate tax invoicing. |
 | Faktur Pajak | Tax invoice. |
 
 ## Product Terms

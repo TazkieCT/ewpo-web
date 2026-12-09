@@ -138,7 +138,7 @@ Priority and acceptance criteria apply to the MVP unless marked otherwise.
 |----|-------|----------|
 | US-060 | As an accountant, I want VAT applied on invoices and bills so that tax is recorded correctly. | P1 |
 | US-061 | As an accountant, I want withholding tax on vendor payments so that obligations are tracked. | P1 |
-| US-062 | As an accountant, I want a tax summary export so that I can prepare filings. | P2 |
+| US-062 | As an accountant, I want a tax summary and a Coretax-compatible export so that I can prepare filings. | P1 |
 
 ### Epic H: Audit and Data
 
