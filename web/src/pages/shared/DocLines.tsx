@@ -26,7 +26,7 @@ export function asDocLines(rows: LineRow[]): DocLine[] {
 
 // Line items for invoices and bills (FR-061, FR-071): quantity, price,
 // discount and tax, with totals worked out as they are typed.
-export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, defaultAccountId }: { rows: LineRow[]; onChange: (rows: LineRow[]) => void; accountTypes: AccountType[]; accountLabel: string; defaultAccountId?: string }) {
+export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, defaultAccountId, compact }: { rows: LineRow[]; onChange: (rows: LineRow[]) => void; accountTypes: AccountType[]; accountLabel: string; defaultAccountId?: string; compact?: boolean }) {
   const t = useT()
   const { db, companyId } = useApp()
   const taxRates = scoped(db.taxRates, companyId).filter((r) => r.isActive)
@@ -38,13 +38,13 @@ export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, def
         <table className={table.table}>
           <thead>
             <tr>
-              <th className={cx(table.th, 'min-w-48')}>{t('Description')}</th>
-              <th className={cx(table.th, 'min-w-52')}>{accountLabel}</th>
-              <th className={cx(table.thNum, 'w-20')}>{t('Qty')}</th>
-              <th className={cx(table.thNum, 'w-36')}>{t('Price')}</th>
-              <th className={cx(table.thNum, 'w-20')}>{t('Disc %')}</th>
-              <th className={cx(table.th, 'w-36')}>{t('Tax')}</th>
-              <th className={cx(table.thNum, 'w-36')}>{t('Amount')}</th>
+              <th className={cx(table.th, compact ? 'min-w-36' : 'min-w-48')}>{t('Description')}</th>
+              <th className={cx(table.th, compact ? 'min-w-52' : 'min-w-52')}>{accountLabel}</th>
+              <th className={cx(table.thNum, compact ? 'w-16' : 'w-20')}>{t('Qty')}</th>
+              <th className={cx(table.thNum, compact ? 'min-w-28' : 'w-36')}>{t('Price')}</th>
+              <th className={cx(table.thNum, compact ? 'w-16' : 'w-20')}>{t('Disc %')}</th>
+              <th className={cx(table.th, compact ? 'min-w-32' : 'w-36')}>{t('Tax')}</th>
+              <th className={cx(table.thNum, compact ? 'min-w-20' : 'w-36')}>{t('Amount')}</th>
               <th className={cx(table.th, 'w-10')} />
             </tr>
           </thead>

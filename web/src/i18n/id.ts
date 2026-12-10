@@ -897,4 +897,13 @@ export const id: Record<string, string> = {
   'Date · due': 'Tanggal · jatuh tempo',
   'No journal yet. It is posted when the invoice is approved.': 'Belum ada jurnal. Jurnal diposting saat faktur disetujui.',
   'Settled': 'Lunas',
+  'The customer has an email address': 'Pelanggan punya alamat email',
+  'Lines have a price and an account': 'Baris sudah berisi harga dan akun',
+  'The period of the invoice date is open': 'Periode tanggal faktur terbuka',
+  'The invoice date is not in an open period': 'Tanggal faktur tidak berada di periode terbuka',
+  'The customer has {count} overdue invoices': 'Pelanggan punya {count} faktur terlambat',
+  'Open receivable': 'Piutang terbuka',
+  'Journal on approval': 'Jurnal saat disetujui',
+  'Fill in a line to see the journal.': 'Isi satu baris untuk melihat jurnalnya.',
+  'Checks': 'Pemeriksaan',
 }
