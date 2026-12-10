@@ -1,14 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../api/auth'
+import { periodLabel } from '../domain/dates'
 import type { Permission } from '../domain/permissions'
 import { useLang, useT } from '../i18n'
-import { cx } from '../ui/kit'
+import { cx, StatusBadge } from '../ui/kit'
+import { Menu, menuItem } from '../ui/Menu'
+import { GlobalSearch } from './GlobalSearch'
+import { Icon, type IconName } from './icons'
 import { useApp } from './useApp'
 
 interface NavItem {
   to: string
   label: string
+  icon: IconName
   perm?: Permission
   end?: boolean
 }
@@ -19,40 +24,40 @@ interface NavGroup {
 }
 
 const NAV: NavGroup[] = [
-  { items: [{ to: '/', label: 'Dashboard', end: true }] },
+  { items: [{ to: '/', icon: 'home', label: 'Dashboard', end: true }] },
   {
     label: 'Sales',
     items: [
-      { to: '/sales/invoices', label: 'Invoices', perm: 'documents.view' },
-      { to: '/sales/payments', label: 'Payments received', perm: 'documents.view' },
-      { to: '/sales/customers', label: 'Customers', perm: 'documents.view' },
+      { to: '/sales/invoices', icon: 'file', label: 'Invoices', perm: 'documents.view' },
+      { to: '/sales/payments', icon: 'down', label: 'Payments received', perm: 'documents.view' },
+      { to: '/sales/customers', icon: 'users', label: 'Customers', perm: 'documents.view' },
     ],
   },
   {
     label: 'Purchases',
     items: [
-      { to: '/purchases/bills', label: 'Bills', perm: 'documents.view' },
-      { to: '/purchases/payments', label: 'Payments made', perm: 'documents.view' },
-      { to: '/purchases/vendors', label: 'Vendors', perm: 'documents.view' },
+      { to: '/purchases/bills', icon: 'receipt', label: 'Bills', perm: 'documents.view' },
+      { to: '/purchases/payments', icon: 'up', label: 'Payments made', perm: 'documents.view' },
+      { to: '/purchases/vendors', icon: 'truck', label: 'Vendors', perm: 'documents.view' },
     ],
   },
-  { label: 'Cash and bank', items: [{ to: '/cash', label: 'Cash and bank', perm: 'documents.view' }] },
+  { label: 'Cash and bank', items: [{ to: '/cash', icon: 'wallet', label: 'Cash and bank', perm: 'documents.view' }] },
   {
     label: 'Accounting',
     items: [
-      { to: '/journals', label: 'Journals', perm: 'journals.view' },
-      { to: '/accounts', label: 'Chart of accounts', perm: 'accounts.view' },
-      { to: '/periods', label: 'Periods', perm: 'periods.view' },
+      { to: '/journals', icon: 'book', label: 'Journals', perm: 'journals.view' },
+      { to: '/accounts', icon: 'list', label: 'Chart of accounts', perm: 'accounts.view' },
+      { to: '/periods', icon: 'lock', label: 'Periods', perm: 'periods.view' },
     ],
   },
   {
     label: 'Insight',
     items: [
-      { to: '/reports', label: 'Reports', perm: 'reports.view' },
-      { to: '/audit', label: 'Audit trail', perm: 'audit.view' },
+      { to: '/reports', icon: 'chart', label: 'Reports', perm: 'reports.view' },
+      { to: '/audit', icon: 'shield', label: 'Audit trail', perm: 'audit.view' },
     ],
   },
-  { items: [{ to: '/settings', label: 'Settings', perm: 'settings.view' }] },
+  { items: [{ to: '/settings', icon: 'gear', label: 'Settings', perm: 'settings.view' }] },
 ]
 
 export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', accountant: 'Accountant', staff: 'Staff', viewer: 'Viewer' }
@@ -80,14 +85,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT()
   const { can } = useApp()
   return (
-    <nav className="flex flex-col gap-4 px-3 py-4" aria-label={t('Main navigation')}>
+    <nav className="flex flex-col gap-3.5 px-2.5 py-3" aria-label={t('Main navigation')}>
       {NAV.map((group, i) => {
         const items = group.items.filter((it) => !it.perm || can(it.perm))
         if (!items.length) return null
         const single = items.length === 1 && group.label === items[0].label
         return (
-          <div key={i} className="flex flex-col gap-0.5">
-            {group.label && !single && <p className="px-2 pb-1 text-[11px] font-semibold text-faint">{t(group.label)}</p>}
+          <div key={i} className="flex flex-col gap-px">
+            {group.label && !single && <p className="px-2 pb-1.5 text-[11px] font-semibold tracking-wide text-nav-muted uppercase">{t(group.label)}</p>}
             {items.map((it) => (
               <NavLink
                 key={it.to}
@@ -95,10 +100,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 end={it.end}
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  cx('rounded-md px-2 py-1.5 text-sm', isActive ? 'bg-brand-soft font-medium text-brand' : 'text-ink hover:bg-canvas')
+                  cx('flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm', isActive ? 'bg-nav-active font-semibold text-white' : 'text-nav-text hover:bg-nav-raised')
                 }
               >
-                {t(it.label)}
+                <Icon name={it.icon} />
+                <span className="flex-1">{t(it.label)}</span>
               </NavLink>
             ))}
           </div>
@@ -108,89 +114,142 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function SidebarColumn({ onNavigate }: { onNavigate?: () => void }) {
+  const { company } = useApp()
+  const t = useT()
+  const initials = (company?.name ?? '').replace(/^(PT|CV|UD)\s+/i, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  return (
+    <>
+      <Link to="/" onClick={onNavigate} className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-nav-line px-4">
+        <img src="/favicon.svg" alt="" className="h-6.5 w-6.5" />
+        <span className="text-[15px] font-bold tracking-tight text-white">Ewpo</span>
+      </Link>
+      <div className="mx-3 mt-3 flex items-center gap-2.5 rounded-lg border border-nav-line bg-nav-raised px-2.5 py-2">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#24426e] text-xs font-semibold text-white">
+          {initials}
+        </span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-sm font-semibold text-white">{company?.name}</span>
+          <span className="block text-[11px] text-nav-muted">{company?.baseCurrency ?? 'IDR'}</span>
+        </span>
+      </div>
+      <div className="flex-1 overflow-y-auto">
+        <Sidebar onNavigate={onNavigate} />
+      </div>
+      <div className="border-t border-nav-line px-4 py-3 text-xs text-nav-muted">
+        <p>{t('Preview build: data stays in this browser.')}</p>
+        <Link to="/outbox" className="text-[#a9c1ff] hover:underline">
+          {t('Simulated email outbox')}
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function TopBar({ onMenu }: { onMenu: () => void }) {
+  const t = useT()
+  const { lang } = useLang()
+  const { db, companyId, today, user, role, can } = useApp()
+  const navigate = useNavigate()
+  const period = db.periods.find((p) => p.companyId === companyId && p.startDate <= today && p.endDate >= today)
+  const initials = (user?.fullName ?? '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const create: Array<[string, string, Permission]> = [
+    ['/sales/invoices/new', t('New invoice'), 'documents.create'],
+    ['/sales/payments/new', t('Receive payment'), 'payments.create'],
+    ['/purchases/bills/new', t('Record bill'), 'documents.create'],
+    ['/purchases/payments/new', t('Pay a vendor'), 'payments.create'],
+    ['/cash/new?type=out', t('Money spent'), 'cash.create'],
+    ['/journals/new', t('New journal'), 'journals.draft'],
+  ]
+  const allowed = create.filter(([, , perm]) => can(perm))
+  return (
+    <header className="no-print sticky top-0 z-30 flex min-h-[52px] items-center gap-3 border-b border-line bg-surface px-4">
+      <button type="button" aria-label={t('Menu')} className="rounded-md border border-line-strong p-1.5 lg:hidden" onClick={onMenu}>
+        <Icon name="menu" />
+      </button>
+      <GlobalSearch />
+      <div className="ml-auto flex items-center gap-2">
+        {period && (
+          <Link to="/periods" className="hidden h-8 items-center gap-2 rounded-md border border-line-strong px-2.5 text-sm hover:bg-canvas md:inline-flex">
+            {periodLabel(period.startDate, lang)} <StatusBadge status={period.status} />
+          </Link>
+        )}
+        {allowed.length > 0 && (
+          <Menu button={<>+ {t('Create')}</>} buttonClassName="inline-flex h-8 items-center gap-1 rounded-md bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-hover">
+            {allowed.map(([to, label]) => (
+              <Link key={to} to={to} className={menuItem}>
+                {label}
+              </Link>
+            ))}
+          </Menu>
+        )}
+        <Menu
+          label={t('Account menu')}
+          buttonClassName="flex h-8 items-center gap-2 rounded-md px-1 hover:bg-canvas"
+          button={
+            <>
+              <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[#dce6fb] text-[11px] font-bold text-brand">
+                {initials}
+              </span>
+              <span className="hidden text-left leading-tight sm:block">
+                <span className="block text-sm font-semibold">{user?.fullName}</span>
+                <span className="block text-[11px] text-muted">{role ? t(ROLE_LABEL[role]) : ''}</span>
+              </span>
+            </>
+          }
+        >
+          <div className="flex items-center justify-between px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+            <span className="text-sm text-muted">{t('Language')}</span>
+            <LanguageToggle />
+          </div>
+          {can('settings.view') && (
+            <Link to="/settings" className={menuItem}>
+              {t('Settings')}
+            </Link>
+          )}
+          <button
+            type="button"
+            className={menuItem}
+            onClick={() => {
+              logout()
+              navigate('/login')
+            }}
+          >
+            {t('Log out')}
+          </button>
+        </Menu>
+      </div>
+    </header>
+  )
+}
+
 export function Shell() {
   const t = useT()
-  const { company, user, role } = useApp()
-  const navigate = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [location.pathname])
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
-      <aside className="no-print hidden border-r border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <Brand name={company?.name} />
-        <div className="flex-1 overflow-y-auto">
-          <Sidebar />
-        </div>
-        <DevFooter />
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
+      <aside className="no-print hidden bg-nav lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <SidebarColumn />
       </aside>
 
       {open && (
         <div className="no-print fixed inset-0 z-40 lg:hidden">
           <button type="button" className="absolute inset-0 bg-ink/40" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-surface shadow-xl">
-            <Brand name={company?.name} />
-            <div className="flex-1 overflow-y-auto">
-              <Sidebar onNavigate={() => setOpen(false)} />
-            </div>
-            <DevFooter />
+          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-nav shadow-xl">
+            <SidebarColumn onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
 
       <div className="min-w-0">
-        <header className="no-print sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur">
-          <button type="button" className="rounded-md border border-line-strong px-2 py-1 text-sm lg:hidden" onClick={() => setOpen(true)}>
-            {t('Menu')}
-          </button>
-          <p className="truncate text-sm font-medium text-ink lg:hidden">{company?.name}</p>
-          <div className="ml-auto flex items-center gap-3">
-            <LanguageToggle />
-            <div className="hidden text-right leading-tight sm:block">
-              <p className="text-[13px] font-medium">{user?.fullName}</p>
-              <p className="text-[11px] text-muted">{role ? t(ROLE_LABEL[role]) : ''}</p>
-            </div>
-            <button
-              type="button"
-              className="rounded-md px-2 py-1 text-[13px] text-muted hover:bg-canvas hover:text-ink"
-              onClick={() => {
-                logout()
-                navigate('/login')
-              }}
-            >
-              {t('Log out')}
-            </button>
-          </div>
-        </header>
-        <main className="mx-auto max-w-[1200px] px-4 py-6 lg:px-8">
+        <TopBar onMenu={() => setOpen(true)} />
+        <main className="mx-auto max-w-[1240px] px-4 py-5 lg:px-6">
           <Outlet />
         </main>
       </div>
-    </div>
-  )
-}
-
-function Brand({ name }: { name?: string }) {
-  return (
-    <Link to="/" className="flex items-center gap-2 border-b border-line px-4 py-3">
-      <img src="/favicon.svg" alt="" className="h-6 w-6" />
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold leading-tight">Ewpo</span>
-        <span className="block truncate text-xs text-muted">{name}</span>
-      </span>
-    </Link>
-  )
-}
-
-function DevFooter() {
-  const t = useT()
-  return (
-    <div className="border-t border-line px-4 py-3 text-xs text-muted">
-      <p>{t('Preview build: data stays in this browser.')}</p>
-      <Link to="/outbox" className="text-brand hover:underline">
-        {t('Simulated email outbox')}
-      </Link>
     </div>
   )
 }

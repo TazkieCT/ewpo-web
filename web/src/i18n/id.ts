@@ -821,4 +821,11 @@ export const id: Record<string, string> = {
   '{open} open bills, {overdue} overdue': '{open} tagihan belum lunas, {overdue} terlambat',
   '{open} open invoices, {overdue} overdue': '{open} faktur belum lunas, {overdue} terlambat',
   '{period} so far': '{period} sejauh ini',
+  'Search': 'Cari',
+  'Search invoices, contacts, accounts, journals': 'Cari faktur, kontak, akun, jurnal',
+  'No results.': 'Tidak ada hasil.',
+  'Create': 'Buat',
+  'Account menu': 'Menu akun',
+  'Language': 'Bahasa',
+  'Pay a vendor': 'Bayar pemasok',
 }
