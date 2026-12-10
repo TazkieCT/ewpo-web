@@ -4,7 +4,7 @@ import type { AuditLog } from '../../domain/types'
 import { useT } from '../../i18n'
 import { cx, EmptyState, Field, Input, PageHeader, Panel, Select, table } from '../../ui/kit'
 
-const ENTITY_LABEL: Record<string, string> = {
+export const ENTITY_LABEL: Record<string, string> = {
   company: 'Company',
   chart_of_accounts: 'Chart of accounts',
   account: 'Account',
@@ -22,7 +22,7 @@ const ENTITY_LABEL: Record<string, string> = {
   numbering: 'Document numbering',
 }
 
-const ACTION_LABEL: Record<string, string> = {
+export const ACTION_LABEL: Record<string, string> = {
   create: 'Created',
   update: 'Updated',
   delete: 'Deleted',
