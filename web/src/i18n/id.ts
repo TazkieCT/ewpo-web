@@ -874,4 +874,13 @@ export const id: Record<string, string> = {
   'No comparison yet': 'Belum ada pembanding',
   'vs last month end': 'vs akhir bulan lalu',
   'Go to': 'Buka',
+  'All tasks': 'Semua tugas',
+  'Late': 'Terlambat',
+  'Filter': 'Saring',
+  'Tasks waiting for you, late ones first. A task disappears once its document is handled.': 'Tugas yang menunggu Anda, yang terlambat di atas. Tugas hilang setelah dokumennya ditangani.',
+  'Search document or name': 'Cari dokumen atau nama',
+  'No tasks match these filters.': 'Tidak ada tugas yang cocok dengan saringan.',
+  'Nothing to do right now.': 'Tidak ada tugas saat ini.',
+  'Clear the filters to see all tasks.': 'Hapus saringan untuk melihat semua tugas.',
+  'Notifications': 'Notifikasi',
 }

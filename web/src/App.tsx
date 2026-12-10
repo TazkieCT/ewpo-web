@@ -7,6 +7,7 @@ import { ToastProvider } from './ui/toast'
 import { AcceptInvite, CheckEmail, ForgotPassword, Login, Outbox, Register, ResetPassword, VerifyEmail } from './pages/auth/AuthPages'
 import { Onboarding } from './pages/onboarding/Onboarding'
 import { Dashboard } from './pages/Dashboard'
+import { WorkQueuePage } from './pages/queue/WorkQueue'
 import { AccountsPage } from './pages/accounts/AccountsPage'
 import { OpeningBalancesPage } from './pages/accounts/OpeningBalances'
 import { JournalDetail, JournalForm, JournalList } from './pages/journals/Journals'
@@ -83,6 +84,7 @@ export default function App() {
               }
             >
               <Route index element={<Dashboard />} />
+              <Route path="queue" element={<WorkQueuePage />} />
 
               <Route path="sales/invoices" element={<Guard perm="documents.view"><InvoiceList /></Guard>} />
               <Route path="sales/invoices/new" element={<Guard perm="documents.create"><InvoiceForm /></Guard>} />

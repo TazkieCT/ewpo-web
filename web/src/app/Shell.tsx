@@ -9,6 +9,7 @@ import { Menu, menuItem } from '../ui/Menu'
 import { GlobalSearch } from './GlobalSearch'
 import { Icon, type IconName } from './icons'
 import { useApp } from './useApp'
+import { workQueue } from './workQueue'
 
 interface NavItem {
   to: string
@@ -24,7 +25,7 @@ interface NavGroup {
 }
 
 const NAV: NavGroup[] = [
-  { items: [{ to: '/', icon: 'home', label: 'Dashboard', end: true }] },
+  { items: [{ to: '/', icon: 'home', label: 'Dashboard', end: true }, { to: '/queue', icon: 'inbox', label: 'Work queue' }] },
   {
     label: 'Sales',
     items: [
@@ -81,9 +82,17 @@ export function LanguageToggle({ className }: { className?: string }) {
   )
 }
 
+function useTasks() {
+  const t = useT()
+  const { lang } = useLang()
+  const { db, companyId, today, can, user } = useApp()
+  return workQueue({ db, companyId, today, userId: user?.id, can, t, lang })
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT()
   const { can } = useApp()
+  const taskCount = useTasks().length
   return (
     <nav className="flex flex-col gap-3.5 px-2.5 py-3" aria-label={t('Main navigation')}>
       {NAV.map((group, i) => {
@@ -105,6 +114,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               >
                 <Icon name={it.icon} />
                 <span className="flex-1">{t(it.label)}</span>
+                {it.to === '/queue' && taskCount > 0 && <span className="min-w-[18px] rounded-full bg-[#2f6bff] px-1 text-center text-[11px] font-semibold text-white">{taskCount}</span>}
               </NavLink>
             ))}
           </div>
@@ -162,6 +172,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     ['/journals/new', t('New journal'), 'journals.draft'],
   ]
   const allowed = create.filter(([, , perm]) => can(perm))
+  const tasks = useTasks()
   return (
     <header className="no-print sticky top-0 z-30 flex min-h-[52px] items-center gap-3 border-b border-line bg-surface px-4">
       <button type="button" aria-label={t('Menu')} className="rounded-md border border-line-strong p-1.5 lg:hidden" onClick={onMenu}>
@@ -183,6 +194,28 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
             ))}
           </Menu>
         )}
+        <Menu
+          label={t('Notifications')}
+          panelClassName="w-72"
+          buttonClassName="relative flex h-8 w-8 items-center justify-center rounded-md border border-line-strong hover:bg-canvas"
+          button={
+            <>
+              <Icon name="bell" />
+              {tasks.length > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{tasks.length}</span>}
+            </>
+          }
+        >
+          {tasks.length === 0 && <p className="px-2 py-2 text-sm text-muted">{t('Nothing to do right now.')}</p>}
+          {tasks.slice(0, 5).map((task) => (
+            <Link key={task.key} to={task.to} className={menuItem}>
+              <span className="block text-xs text-muted">{task.tag}</span>
+              <span className="block truncate">{task.doc}</span>
+            </Link>
+          ))}
+          <Link to="/queue" className={cx(menuItem, 'text-brand')}>
+            {t('See all')}
+          </Link>
+        </Menu>
         <Menu
           label={t('Account menu')}
           buttonClassName="flex h-8 items-center gap-2 rounded-md px-1 hover:bg-canvas"
