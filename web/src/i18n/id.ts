@@ -906,4 +906,12 @@ export const id: Record<string, string> = {
   'Journal on approval': 'Jurnal saat disetujui',
   'Fill in a line to see the journal.': 'Isi satu baris untuk melihat jurnalnya.',
   'Checks': 'Pemeriksaan',
+  'Enter the amount.': 'Isi jumlahnya.',
+  'Apply the remainder or record it as a customer deposit.': 'Alokasikan sisanya atau catat sebagai uang muka pelanggan.',
+  'Record money from a customer and apply it to one or more invoices.': 'Catat uang dari pelanggan dan alokasikan ke satu atau beberapa faktur.',
+  'Record money paid to a vendor and apply it to approved bills.': 'Catat uang yang dibayarkan ke pemasok dan alokasikan ke tagihan yang disetujui.',
+  'Clear': 'Kosongkan',
+  'Summary': 'Ringkasan',
+  'Journal to be posted': 'Jurnal yang akan diposting',
+  'Enter an amount to see the journal.': 'Isi jumlah untuk melihat jurnalnya.',
 }

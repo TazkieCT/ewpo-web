@@ -165,12 +165,41 @@ export function PaymentForm({ direction }: { direction: 'in' | 'out' }) {
 
   const canSubmit = contactId && bankAccountId && amt.greaterThan(0) && (direction === 'out' ? excess.isZero() && !applied.isZero() : excess.isZero() || (excess.greaterThan(0) && deposit)) && !excess.isNegative()
 
+  const contactName = db.contacts.find((c) => c.id === contactId)?.name
+  const bankAccount = banks.find((b) => b.id === bankAccountId)
+  const account = (id?: string) => db.accounts.find((a) => a.id === id)
+  const systemAccountOf = (key: string) => db.accounts.find((a) => a.companyId === companyId && a.systemKey === key)
+  // The journal this payment will post (docs/01 section 8).
+  const cashSide = account(bankAccount?.accountId)
+  const entries =
+    direction === 'in'
+      ? [
+          { account: cashSide, side: 'D', value: amt },
+          { account: systemAccountOf('ar'), side: 'K', value: applied },
+          { account: systemAccountOf('customer_deposits'), side: 'K', value: excess.greaterThan(0) ? excess : D('0') },
+        ]
+      : [
+          { account: systemAccountOf('ap'), side: 'D', value: applied },
+          { account: cashSide, side: 'K', value: amt },
+        ]
+  let blockReason = ''
+  if (!contactId) blockReason = direction === 'in' ? t('Choose customer') : t('Choose vendor')
+  else if (!amt.greaterThan(0)) blockReason = t('Enter the amount.')
+  else if (excess.isNegative()) blockReason = t('You applied more than the payment amount. Lower the applied amounts or raise the payment.')
+  else if (!canSubmit) blockReason = direction === 'in' ? t('Apply the remainder or record it as a customer deposit.') : t('Vendor payments must be fully applied to bills. Overpayments are not supported.')
+
   return (
     <>
-      <PageHeader title={direction === 'in' ? t('Receive payment') : t('Pay vendor')} back={{ to: p.base, label: direction === 'in' ? t('Payments received') : t('Payments made') }} />
-      <Panel>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Field label={direction === 'in' ? t('Customer') : t('Vendor')} required className="lg:col-span-2">
+      <PageHeader
+        title={direction === 'in' ? t('Receive payment') : t('Pay vendor')}
+        subtitle={direction === 'in' ? t('Record money from a customer and apply it to one or more invoices.') : t('Record money paid to a vendor and apply it to approved bills.')}
+        back={{ to: p.base, label: direction === 'in' ? t('Payments received') : t('Payments made') }}
+      />
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Panel>
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <Field label={direction === 'in' ? t('Customer') : t('Vendor')} required className="lg:col-span-1">
             {(id) => <ContactSelect id={id} kind={kind} value={contactId} onChange={pickContact} />}
           </Field>
           <Field label={t('Payment date')} required>
@@ -216,17 +245,33 @@ export function PaymentForm({ direction }: { direction: 'in' | 'out' }) {
           <Field label={t('Memo')}>{(id) => <Input id={id} value={memo} onChange={(e) => setMemo(e.target.value)} />}</Field>
         </div>
 
-        <h2 className="mt-6 mb-2 text-sm font-semibold">{direction === 'in' ? t('Apply to open invoices') : t('Apply to approved bills')}</h2>
+          </Panel>
+          <Panel
+            title={contactName ? `${direction === 'in' ? t('Apply to open invoices') : t('Apply to approved bills')} · ${contactName}` : direction === 'in' ? t('Apply to open invoices') : t('Apply to approved bills')}
+            actions={
+              docs.length > 0 && (
+                <span className="flex gap-1.5">
+                  <Button size="sm" disabled={!amt.greaterThan(0)} onClick={() => autoApply(amt)}>
+                    {t('Apply oldest first')}
+                  </Button>
+                  <Button size="sm" onClick={() => setAlloc({})}>
+                    {t('Clear')}
+                  </Button>
+                </span>
+              )
+            }
+            bodyClass="p-0"
+          >
         {!contactId ? (
-          <p className="text-sm text-muted">{direction === 'in' ? t('Choose a customer to see their open invoices.') : t('Choose a vendor to see their approved bills.')}</p>
+          <p className="px-4 py-6 text-muted">{direction === 'in' ? t('Choose a customer to see their open invoices.') : t('Choose a vendor to see their approved bills.')}</p>
         ) : docs.length === 0 ? (
-          <Notice tone="info">
+          <Notice tone="info" className="m-3">
             {direction === 'in'
               ? t('This customer has no open invoices. Any amount you record will be held as a customer deposit.')
               : t('This vendor has no approved bills to pay. Bills must be approved before they can be paid.')}
           </Notice>
         ) : (
-          <div className={cx(table.wrap, 'rounded-md border border-line')}>
+          <div className={table.wrap}>
             <table className={table.table}>
               <thead>
                 <tr>
@@ -266,48 +311,61 @@ export function PaymentForm({ direction }: { direction: 'in' | 'out' }) {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            {docs.length > 0 && amt.greaterThan(0) && (
-              <Button size="sm" onClick={() => autoApply(amt)}>
-                {t('Apply oldest first')}
-              </Button>
-            )}
-          </div>
-          <dl className="grid min-w-64 grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
-            <dt className="text-muted">{t('Payment amount')}</dt>
-            <dd className="text-right">
-              <MoneyText value={amt} />
-            </dd>
-            <dt className="text-muted">{t('Applied')}</dt>
-            <dd className="text-right">
-              <MoneyText value={applied} />
-            </dd>
-            <dt className={cx('font-semibold', !excess.isZero() && 'text-warn')}>{excess.isNegative() ? t('Over-applied') : t('Not applied')}</dt>
-            <dd className={cx('text-right', !excess.isZero() && 'text-warn')}>
-              <MoneyText value={excess.abs()} strong />
-            </dd>
-          </dl>
+          </Panel>
         </div>
 
-        {excess.isNegative() && <Notice tone="danger" className="mt-3">{t('You applied more than the payment amount. Lower the applied amounts or raise the payment.')}</Notice>}
-        {excess.greaterThan(0) && direction === 'in' && (
-          <Notice tone="warn" className="mt-3" title={t('{amount} is not applied to any invoice', { amount: money(excess) })}>
-            <label className="mt-1 flex items-center gap-2">
-              <input type="checkbox" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} />
-              {t('Record it as a customer deposit (held as a liability until used)')}
-            </label>
-          </Notice>
-        )}
-        {excess.greaterThan(0) && direction === 'out' && <Notice tone="warn" className="mt-3">{t('Vendor payments must be fully applied to bills. Overpayments are not supported.')}</Notice>}
-
-        <ErrorNotice error={action.error} className="mt-3" />
-        <div className="mt-5 flex justify-end border-t border-line pt-4">
-          <Button variant="primary" disabled={!canSubmit || action.pending} onClick={submit}>
+        <aside className="flex min-w-0 flex-col gap-3">
+          <Panel title={t('Summary')}>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
+              <dt className="text-muted">{t('Payment amount')}</dt>
+              <dd className="text-right">
+                <MoneyText value={amt} />
+              </dd>
+              <dt className="text-muted">{t('Applied')}</dt>
+              <dd className="text-right">
+                <MoneyText value={applied} />
+              </dd>
+              <dt className="border-t border-line pt-1.5 font-semibold">{excess.isNegative() ? t('Over-applied') : t('Not applied')}</dt>
+              <dd className={cx('border-t border-line pt-1.5 text-right', excess.isZero() ? 'text-ok' : 'text-warn')}>
+                <MoneyText value={excess.abs()} strong />
+              </dd>
+            </dl>
+            {excess.greaterThan(0) && direction === 'in' && (
+              <Notice tone="warn" className="mt-3" title={t('{amount} is not applied to any invoice', { amount: money(excess) })}>
+                <label className="mt-1 flex items-start gap-2 text-xs">
+                  <input type="checkbox" className="mt-0.5" checked={deposit} onChange={(e) => setDeposit(e.target.checked)} />
+                  {t('Record it as a customer deposit (held as a liability until used)')}
+                </label>
+              </Notice>
+            )}
+          </Panel>
+          <Panel title={t('Journal to be posted')}>
+            {!amt.greaterThan(0) ? (
+              <p className="text-xs text-muted">{t('Enter an amount to see the journal.')}</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-xs">
+                {entries
+                  .filter((e) => e.value.greaterThan(0))
+                  .map((e) => (
+                    <li key={e.account?.id} className={cx('flex justify-between gap-2', e.side === 'K' && 'pl-3')}>
+                      <span>
+                        <span className="font-mono text-muted">{e.account?.code}</span> {e.account?.name}
+                      </span>
+                      <span className="num">
+                        {e.side} {money(e.value)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </Panel>
+          <ErrorNotice error={action.error} />
+          <Button variant="primary" className="h-10" disabled={!canSubmit || action.pending} onClick={submit}>
             {t('Record payment')}
           </Button>
-        </div>
-      </Panel>
+          {blockReason && <p className="text-xs text-muted">{blockReason}</p>}
+        </aside>
+      </div>
     </>
   )
 }
