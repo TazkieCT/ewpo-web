@@ -914,4 +914,7 @@ export const id: Record<string, string> = {
   'Summary': 'Ringkasan',
   'Journal to be posted': 'Jurnal yang akan diposting',
   'Enter an amount to see the journal.': 'Isi jumlah untuk melihat jurnalnya.',
+  'All time': 'Sepanjang waktu',
+  'Payments recorded': 'Pembayaran tercatat',
+  'Search number, name or reference': 'Cari nomor, nama, atau referensi',
 }

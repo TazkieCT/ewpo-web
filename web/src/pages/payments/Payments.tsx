@@ -21,13 +21,20 @@ function paths(direction: 'in' | 'out') {
 
 export function PaymentList({ direction }: { direction: 'in' | 'out' }) {
   const t = useT()
-  const { db, companyId, can, date } = useApp()
+  const { db, companyId, can, date, money, today } = useApp()
   const p = paths(direction)
-  const payments = scoped(db.payments, companyId)
-    .filter((x) => x.direction === direction)
-    .sort((a, b) => b.paymentDate.localeCompare(a.paymentDate) || b.number.localeCompare(a.number))
+  const [status, setStatus] = useState<'' | 'posted' | 'void'>('')
+  const [query, setQuery] = useState('')
   const contact = (id: string) => db.contacts.find((c) => c.id === id)?.name ?? ''
   const bank = (id: string) => db.bankAccounts.find((b) => b.id === id)?.name ?? ''
+  const all = scoped(db.payments, companyId)
+    .filter((x) => x.direction === direction)
+    .sort((a, b) => b.paymentDate.localeCompare(a.paymentDate) || b.number.localeCompare(a.number))
+  const q = query.trim().toLowerCase()
+  const payments = all.filter((x) => (!status || x.status === status) && (!q || `${x.number} ${contact(x.contactId)} ${x.reference}`.toLowerCase().includes(q)))
+  const posted = all.filter((x) => x.status === 'posted')
+  const thisMonth = posted.filter((x) => x.paymentDate.slice(0, 7) === today.slice(0, 7))
+  const total = (list: typeof all) => money(sum(list.map((x) => x.amount)))
   return (
     <>
       <PageHeader
@@ -40,11 +47,33 @@ export function PaymentList({ direction }: { direction: 'in' | 'out' }) {
           )
         }
       />
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        {[
+          { label: t('This month'), value: total(thisMonth) },
+          { label: t('All time'), value: total(posted) },
+          { label: t('Payments recorded'), value: String(posted.length) },
+        ].map((x) => (
+          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <p className="text-xs text-muted">{x.label}</p>
+            <p className="num text-lg font-semibold">{x.value}</p>
+          </div>
+        ))}
+      </div>
       <Panel bodyClass="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div role="group" aria-label={t('Status')} className="flex gap-1">
+            {([['', 'All'], ['posted', 'Posted'], ['void', 'Voided']] as const).map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                {t(label)} <span className="num">{all.filter((x) => !key || x.status === key).length}</span>
+              </button>
+            ))}
+          </div>
+          <Input className="h-8 max-w-64" placeholder={t('Search number, name or reference')} aria-label={t('Search number, name or reference')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
         {payments.length === 0 ? (
           <EmptyState
-            title={t('No payments yet.')}
-            body={direction === 'in' ? t('Record money received from a customer against their open invoices.') : t('Record money paid to a vendor against their approved bills.')}
+            title={all.length ? t('No matches.') : t('No payments yet.')}
+            body={all.length ? undefined : direction === 'in' ? t('Record money received from a customer against their open invoices.') : t('Record money paid to a vendor against their approved bills.')}
           />
         ) : (
           <div className={table.wrap}>
