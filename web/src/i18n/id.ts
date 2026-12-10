@@ -917,4 +917,9 @@ export const id: Record<string, string> = {
   'All time': 'Sepanjang waktu',
   'Payments recorded': 'Pembayaran tercatat',
   'Search number, name or reference': 'Cari nomor, nama, atau referensi',
+  'Sales contacts and what they still owe.': 'Kontak penjualan beserta piutang yang masih terbuka.',
+  'Purchase contacts and what you still owe them.': 'Kontak pembelian beserta utang yang masih terbuka.',
+  'Active contacts': 'Kontak aktif',
+  'Close details': 'Tutup rincian',
+  'Full details': 'Rincian lengkap',
 }

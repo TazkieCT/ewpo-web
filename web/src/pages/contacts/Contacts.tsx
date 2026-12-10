@@ -13,88 +13,152 @@ function base(kind: Contact['kind']) {
   return kind === 'customer' ? '/sales/customers' : '/purchases/vendors'
 }
 
+// Contact list as on the design canvas: totals, active/inactive tabs, and a
+// panel for the chosen contact beside the table. Used for vendors too.
 export function ContactsPage({ kind }: { kind: Contact['kind'] }) {
   const t = useT()
-  const { db, companyId, today, can } = useApp()
+  const { db, companyId, today, can, money } = useApp()
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
-  const [showInactive, setShowInactive] = useState(false)
+  const [view, setView] = useState<'all' | 'active' | 'inactive'>('active')
+  const [selectedId, setSelectedId] = useState<string>()
+  const action = useAction()
   const q = query.trim().toLowerCase()
-  const contacts = scoped(db.contacts, companyId)
-    .filter((c) => c.kind === kind && (showInactive || c.isActive) && (!q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)))
+  const all = scoped(db.contacts, companyId).filter((c) => c.kind === kind)
+  const inView = (c: Contact, v: typeof view) => v === 'all' || (v === 'active') === c.isActive
+  const contacts = all
+    .filter((c) => inView(c, view) && (!q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name))
   const docs = kind === 'customer' ? scoped(db.invoices, companyId).filter((i) => i.status === 'sent' || i.status === 'partially_paid') : scoped(db.bills, companyId).filter((b) => b.status === 'approved' || b.status === 'partially_paid')
+  const total = (list: Array<{ total: string; amountPaid: string }>) => list.reduce((acc, d) => acc.plus(balanceDue(d)), new Decimal(0))
   const stats = (id: string) => {
     const mine = docs.filter((d) => d.contactId === id)
-    return {
-      due: mine.reduce((acc, d) => acc.plus(balanceDue(d)), new Decimal(0)),
-      overdue: mine.filter((d) => isOverdue(d, today)).length,
-    }
+    return { due: total(mine), overdue: mine.filter((d) => isOverdue(d, today)).length }
   }
+  const selected = all.find((c) => c.id === selectedId)
   const title = kind === 'customer' ? t('Customers') : t('Vendors')
+  const addLabel = kind === 'customer' ? t('New customer') : t('New vendor')
+  const balanceLabel = kind === 'customer' ? t('Owes you') : t('You owe')
+
   return (
     <>
       <PageHeader
         title={title}
+        subtitle={kind === 'customer' ? t('Sales contacts and what they still owe.') : t('Purchase contacts and what you still owe them.')}
         actions={
           can('documents.create') && (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              {kind === 'customer' ? t('New customer') : t('New vendor')}
+              {addLabel}
             </Button>
           )
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder={t('Search name or email')} aria-label={t('Search name or email')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          {t('Show inactive')}
-        </label>
-      </div>
-      <Panel bodyClass="p-0">
-        {contacts.length === 0 ? (
-          <EmptyState
-            title={q ? t('No matches.') : kind === 'customer' ? t('No customers yet.') : t('No vendors yet.')}
-            body={q ? undefined : kind === 'customer' ? t('Add a customer to start invoicing. You can also add one while writing an invoice.') : t('Add a vendor to record their bills.')}
-            action={!q && can('documents.create') ? <Button onClick={() => setCreating(true)}>{kind === 'customer' ? t('New customer') : t('New vendor')}</Button> : undefined}
-          />
-        ) : (
-          <div className={table.wrap}>
-            <table className={table.table}>
-              <thead>
-                <tr>
-                  <th className={table.th}>{t('Name')}</th>
-                  <th className={table.th}>{t('Contact')}</th>
-                  <th className={table.th}>{t('Terms')}</th>
-                  <th className={table.thNum}>{kind === 'customer' ? t('Owes you') : t('You owe')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contacts.map((c) => {
-                  const s = stats(c.id)
-                  return (
-                    <tr key={c.id} className={cx(table.row, !c.isActive && 'text-faint')}>
-                      <td className={table.td}>
-                        <Link to={`${base(kind)}/${c.id}`} className="font-medium text-brand hover:underline">
-                          {c.name}
-                        </Link>
-                        {!c.isActive && <span className="ml-2 text-xs">{t('Inactive')}</span>}
-                      </td>
-                      <td className={cx(table.td, 'text-muted')}>{[c.email, c.phone].filter(Boolean).join(' · ') || '—'}</td>
-                      <td className={cx(table.td, 'text-muted')}>{t('{days} days', { days: c.paymentTermsDays })}</td>
-                      <td className={table.tdNum}>
-                        <MoneyText value={s.due} />
-                        {s.overdue > 0 && <p className="text-xs text-danger">{t('{count} overdue', { count: s.overdue })}</p>}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        {[
+          { label: kind === 'customer' ? t('Accounts receivable') : t('Accounts payable'), value: money(total(docs)) },
+          { label: t('Overdue'), value: money(total(docs.filter((d) => isOverdue(d, today)))) },
+          { label: t('Active contacts'), value: String(all.filter((c) => c.isActive).length) },
+        ].map((x) => (
+          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <p className="text-xs text-muted">{x.label}</p>
+            <p className="num text-lg font-semibold">{x.value}</p>
           </div>
+        ))}
+      </div>
+      <ErrorNotice error={action.error} className="mb-3" />
+      <div className={cx('grid items-start gap-3', selected && 'xl:grid-cols-[minmax(0,1fr)_300px]')}>
+        <Panel className="min-w-0" bodyClass="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+            <div role="group" aria-label={t('Status')} className="flex gap-1">
+              {([['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                  {t(label)} <span className="num">{all.filter((c) => inView(c, key)).length}</span>
+                </button>
+              ))}
+            </div>
+            <Input className="h-8 max-w-56" placeholder={t('Search name or email')} aria-label={t('Search name or email')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {contacts.length === 0 ? (
+            <EmptyState
+              title={all.length ? t('No matches.') : kind === 'customer' ? t('No customers yet.') : t('No vendors yet.')}
+              body={all.length ? undefined : kind === 'customer' ? t('Add a customer to start invoicing. You can also add one while writing an invoice.') : t('Add a vendor to record their bills.')}
+              action={!all.length && can('documents.create') ? <Button onClick={() => setCreating(true)}>{addLabel}</Button> : undefined}
+            />
+          ) : (
+            <div className={table.wrap}>
+              <table className={table.table}>
+                <thead>
+                  <tr>
+                    <th className={table.th}>{t('Name')}</th>
+                    <th className={table.th}>{t('Email')}</th>
+                    <th className={table.th}>{t('Terms')}</th>
+                    <th className={table.thNum}>{balanceLabel}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {contacts.map((c) => {
+                    const x = stats(c.id)
+                    return (
+                      <tr key={c.id} onClick={() => setSelectedId(c.id)} className={cx('cursor-pointer', c.id === selectedId ? 'bg-brand-soft' : table.row, !c.isActive && 'text-faint')}>
+                        <td className={table.td}>
+                          <button type="button" aria-pressed={c.id === selectedId} className="text-left font-medium text-brand hover:underline">
+                            {c.name}
+                          </button>
+                          {!c.isActive && <span className="ml-2 text-xs">{t('Inactive')}</span>}
+                        </td>
+                        <td className={cx(table.td, 'text-muted')}>{c.email || '—'}</td>
+                        <td className={cx(table.td, 'text-muted')}>{t('{days} days', { days: c.paymentTermsDays })}</td>
+                        <td className={table.tdNum}>
+                          <MoneyText value={x.due} />
+                          {x.overdue > 0 && <p className="text-xs text-danger">{t('{count} overdue', { count: x.overdue })}</p>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+        {selected && (
+          <Panel
+            title={selected.name}
+            actions={
+              <button type="button" aria-label={t('Close details')} className="rounded px-2 text-muted hover:text-ink" onClick={() => setSelectedId(undefined)}>
+                ×
+              </button>
+            }
+          >
+            <Dl
+              items={[
+                [t('Email'), selected.email],
+                [t('Phone'), selected.phone],
+                [t('Tax ID (NPWP)'), selected.taxId],
+                [t('Payment terms'), t('{days} days', { days: selected.paymentTermsDays })],
+                [balanceLabel, <span key="b" className="num">{money(stats(selected.id).due)}</span>],
+              ]}
+            />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <LinkButton size="sm" to={`${base(kind)}/${selected.id}`}>
+                {t('Full details')}
+              </LinkButton>
+              {can('documents.create') && (
+                <>
+                  <Button size="sm" disabled={action.pending} onClick={() => action.run(() => setContactActive(selected.id, !selected.isActive))}>
+                    {selected.isActive ? t('Deactivate') : t('Reactivate')}
+                  </Button>
+                  {selected.isActive && (
+                    <LinkButton size="sm" variant="primary" to={kind === 'customer' ? `/sales/invoices/new?customer=${selected.id}` : `/purchases/bills/new?vendor=${selected.id}`}>
+                      {kind === 'customer' ? t('New invoice') : t('New bill')}
+                    </LinkButton>
+                  )}
+                </>
+              )}
+            </div>
+          </Panel>
         )}
-      </Panel>
-      {creating && <ContactModal kind={kind} onClose={() => setCreating(false)} />}
+      </div>
+      {creating && <ContactModal kind={kind} onClose={() => setCreating(false)} onCreated={(c) => setSelectedId(c.id)} />}
     </>
   )
 }
