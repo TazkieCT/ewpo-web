@@ -548,9 +548,19 @@ export function TrialBalanceReport() {
       filters={<RangeFilter {...r} />}
       check={
         tb.rows.length > 0 && (
-          <Notice tone={tb.balanced ? 'ok' : 'danger'} className="mb-4">
-            {tb.balanced ? t('Balanced: total debits equal total credits.') : t('Not balanced. Contact support: this should never happen.')}
-          </Notice>
+          <>
+            <SummaryCards
+              items={[
+                { label: t('Debit'), value: tb.totalDebit },
+                { label: t('Credit'), value: tb.totalCredit },
+                { label: t('Closing debit'), value: tb.closingDebit },
+                { label: t('Closing credit'), value: tb.closingCredit },
+              ]}
+            />
+            <Notice tone={tb.balanced ? 'ok' : 'danger'} className="mb-4">
+              {tb.balanced ? t('Balanced: total debits equal total credits.') : t('Not balanced. Contact support: this should never happen.')}
+            </Notice>
+          </>
         )
       }
       onExcel={() =>
