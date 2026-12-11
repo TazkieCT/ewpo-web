@@ -950,4 +950,8 @@ export const id: Record<string, string> = {
   'Choose accounts to see their balances.': 'Pilih akun untuk melihat saldonya.',
   'Difference': 'Selisih',
   'Debit and credit are not equal yet.': 'Debit dan kredit belum sama.',
+  'Next to close: {period}': 'Berikutnya ditutup: {period}',
+  '{blockers} blocking, {warnings} warnings': '{blockers} penghalang, {warnings} peringatan',
+  'All periods are closed.': 'Semua periode sudah ditutup.',
+  'Close history': 'Riwayat penutupan',
 }

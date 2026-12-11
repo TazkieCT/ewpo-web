@@ -13,7 +13,7 @@ export function PeriodsPage() {
   const t = useT()
   const { lang } = useLang()
   const toast = useToast()
-  const { db, companyId, today, can, date, timestamp } = useApp()
+  const { db, companyId, today, can, date, timestamp, money } = useApp()
   const [closing, setClosing] = useState<Period | null>(null)
   const [reopening, setReopening] = useState<Period | null>(null)
   const years = scoped(db.fiscalYears, companyId).sort((a, b) => a.startDate.localeCompare(b.startDate))
@@ -21,6 +21,15 @@ export function PeriodsPage() {
   const nextToClose = periods.find((p) => p.status === 'open')
   const lastClosed = [...periods].reverse().find((p) => p.status === 'closed')
   const userName = (id?: string) => db.users.find((u) => u.id === id)?.fullName ?? ''
+  const items = nextToClose ? closeChecklist(db, companyId, nextToClose.id) : []
+  const blockers = items.filter((i) => i.level === 'blocker').length
+  const warnings = items.filter((i) => i.level === 'warning').length
+  const year = periods.filter((p) => p.fiscalYearId === (nextToClose ?? periods.find((x) => x.startDate <= today && x.endDate >= today))?.fiscalYearId)
+  const history = scoped(db.auditLogs, companyId)
+    .filter((l) => l.entityType === 'period')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5)
+  const itemText = (i: ChecklistItem) => t(i.message, i.key === 'year_end' && i.params ? { amount: money(String(i.params.amount)) } : i.params)
 
   return (
     <>
@@ -35,6 +44,80 @@ export function PeriodsPage() {
           )
         }
       />
+      <div className="mb-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
+        {nextToClose ? (
+          <Panel
+            title={t('Next to close: {period}', { period: periodLabel(nextToClose.startDate, lang) })}
+            actions={
+              <span className="text-xs text-muted">
+                {t('{blockers} blocking, {warnings} warnings', { blockers, warnings })}
+              </span>
+            }
+            bodyClass="p-0"
+          >
+            <ol>
+              {items.map((i) => (
+                <li key={i.key} className={cx('flex items-start gap-3 border-b border-line px-4 py-3', i.level === 'warning' && 'bg-warn-soft/40')}>
+                  <span aria-hidden className={cx('mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-bold', i.level === 'blocker' ? 'border-danger text-danger' : i.level === 'warning' ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
+                    {i.level === 'info' ? 'i' : '!'}
+                  </span>
+                  <span className="flex-1">{itemText(i)}</span>
+                  {i.link && (
+                    <Link to={i.link} className="text-xs text-brand hover:underline">
+                      {t('Review')}
+                    </Link>
+                  )}
+                </li>
+              ))}
+              {blockers === 0 && warnings === 0 && <li className="border-b border-line bg-ok-soft px-4 py-3 text-ok">✓ {t('No blocking issues or warnings.')}</li>}
+            </ol>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <p className="max-w-md text-xs text-muted">{t('After closing, entries dated in this period are rejected. Only the Owner can reopen it.')}</p>
+              {can('periods.close') && (
+                <Button variant="primary" disabled={blockers > 0} onClick={() => setClosing(nextToClose)}>
+                  {t('Close {period}', { period: periodLabel(nextToClose.startDate, lang) })}
+                </Button>
+              )}
+            </div>
+          </Panel>
+        ) : (
+          <Panel>
+            <p className="text-muted">{t('All periods are closed.')}</p>
+          </Panel>
+        )}
+        <div className="flex min-w-0 flex-col gap-3">
+          <Panel title={t('This fiscal year')}>
+            <div className="grid grid-cols-4 gap-1">
+              {year.map((p) => (
+                <span
+                  key={p.id}
+                  title={`${periodLabel(p.startDate, lang)} · ${p.status === 'closed' ? t('Closed') : t('Open')}`}
+                  className={cx('rounded py-1.5 text-center text-xs font-medium', p.status === 'closed' ? 'bg-canvas text-muted' : 'bg-ok-soft text-ok', p.id === nextToClose?.id && 'bg-warn-soft text-warn outline-2 outline-[#e3a13b]')}
+                >
+                  {periodLabel(p.startDate, lang).slice(0, 3)}
+                </span>
+              ))}
+            </div>
+          </Panel>
+          {history.length > 0 && (
+            <Panel title={t('Close history')}>
+              <ol className="flex flex-col gap-2 text-xs">
+                {history.map((l) => {
+                  const p = periods.find((x) => x.id === l.entityId)
+                  return (
+                    <li key={l.id} className="flex justify-between gap-3">
+                      <span>
+                        {p ? periodLabel(p.startDate, lang) : ''} · {l.action === 'close' ? t('Closed') : t('Reopened')} · {userName(l.userId)}
+                      </span>
+                      <span className="num text-muted">{timestamp(l.createdAt)}</span>
+                    </li>
+                  )
+                })}
+              </ol>
+            </Panel>
+          )}
+        </div>
+      </div>
       <div className="flex flex-col gap-4">
         {years.map((fy) => (
           <Panel key={fy.id} title={t('Fiscal year {from} to {to}', { from: date(fy.startDate), to: date(fy.endDate) })} bodyClass="p-0">
