@@ -29,6 +29,12 @@ export function CashPage() {
     return normalBalance(a, totals.get(a.id))
   }
   const total = banks.filter((b) => b.isActive).reduce((acc, b) => acc.plus(balance(b)), new Decimal(0))
+  const [view, setView] = useState<'all' | 'in' | 'out'>('all')
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const entries = ledger?.entries ?? []
+  const inView = (e: (typeof entries)[number], v: typeof view) => v === 'all' || (v === 'in' ? !e.debit.isZero() : !e.credit.isZero())
+  const shown = entries.filter((e) => inView(e, view) && (!needle || (e.journal.memo ?? '').toLowerCase().includes(needle)))
   return (
     <>
       <PageHeader
@@ -45,63 +51,69 @@ export function CashPage() {
           )
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {banks.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            aria-pressed={selected?.id === b.id}
+            onClick={() => setParams({ account: b.id })}
+            className={cx('rounded-lg border bg-surface px-3.5 py-2.5 text-left', selected?.id === b.id ? 'border-brand shadow-[inset_0_0_0_1px_var(--color-brand)]' : 'border-line hover:border-line-strong', !b.isActive && 'opacity-60')}
+          >
+            <span className="block truncate text-xs text-muted">
+              {b.name}
+              {!b.isActive && ` · ${t('Inactive')}`}
+            </span>
+            <span className={cx('num block text-lg font-semibold', balance(b).isNegative() && 'text-danger')}>
+              <MoneyText value={balance(b)} />
+            </span>
+            <span className="block truncate font-mono text-[11px] text-muted">{[b.bankName, b.accountNumber].filter(Boolean).join(' · ') || '\u00a0'}</span>
+          </button>
+        ))}
+        <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5">
+          <p className="text-xs text-muted">{t('Total cash')}</p>
+          <p className="num text-lg font-semibold">
+            <MoneyText value={total} />
+          </p>
+          {can('bankaccounts.edit') && (
+            <button type="button" className="text-xs text-brand hover:underline" onClick={() => setEditing('new')}>
+              + {t('Add account')}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {selected && ledger && (
         <Panel
-          title={t('Accounts')}
+          title={selected.name}
           actions={
-            can('bankaccounts.edit') && (
-              <Button size="sm" onClick={() => setEditing('new')}>
-                {t('Add account')}
-              </Button>
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs text-muted" htmlFor="cash-from">
+                {t('From')}
+              </label>
+              <div className="w-40"><Input id="cash-from" type="date" className="h-8" value={from} onChange={(e) => setParams({ account: selected.id, from: e.target.value })} /></div>
+              {can('bankaccounts.edit') && (
+                <Button size="sm" variant="ghost" onClick={() => setEditing(selected)}>
+                  {t('Edit')}
+                </Button>
+              )}
+            </div>
           }
           bodyClass="p-0"
         >
-          <ul className="divide-y divide-line">
-            {banks.map((b) => (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => setParams({ account: b.id })}
-                  className={cx('flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm hover:bg-canvas', selected?.id === b.id && 'bg-brand-soft', !b.isActive && 'text-faint')}
-                  aria-current={selected?.id === b.id}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{b.name}</span>
-                    <span className="block truncate text-xs text-muted">{[b.bankName, b.accountNumber].filter(Boolean).join(' · ') || (b.isActive ? '' : t('Inactive'))}</span>
-                  </span>
-                  <MoneyText value={balance(b)} className={balance(b).isNegative() ? 'text-danger' : ''} />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+            <div role="group" aria-label={t('Filter')} className="flex gap-1">
+              {([['all', 'All'], ['in', 'In'], ['out', 'Out']] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                  {t(label)} <span className="num">{entries.filter((e) => inView(e, key)).length}</span>
                 </button>
-              </li>
-            ))}
-            <li className="flex items-center justify-between bg-canvas/60 px-4 py-2.5 text-sm font-semibold">
-              <span>{t('Total')}</span>
-              <MoneyText value={total} />
-            </li>
-          </ul>
-        </Panel>
-
-        {selected && ledger && (
-          <Panel
-            title={selected.name}
-            actions={
-              <div className="flex items-center gap-2">
-                <label className="text-xs text-muted" htmlFor="cash-from">
-                  {t('From')}
-                </label>
-                <Input id="cash-from" type="date" className="h-8 w-40" value={from} onChange={(e) => setParams({ account: selected.id, from: e.target.value })} />
-                {can('bankaccounts.edit') && (
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(selected)}>
-                    {t('Edit')}
-                  </Button>
-                )}
-              </div>
-            }
-            bodyClass="p-0"
-          >
-            {ledger.entries.length === 0 ? (
-              <EmptyState title={t('No movements since {date}.', { date: date(from) })} body={t('Payments, cash transactions and transfers for this account show up here.')} />
-            ) : (
+              ))}
+            </div>
+            <Input className="h-8 max-w-56" placeholder={t('Search description')} aria-label={t('Search description')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {shown.length === 0 ? (
+            <EmptyState title={entries.length ? t('No matches.') : t('No movements since {date}.', { date: date(from) })} body={entries.length ? undefined : t('Payments, cash transactions and transfers for this account show up here.')} />
+          ) : (
               <div className={table.wrap}>
                 <table className={table.table}>
                   <thead>
@@ -122,7 +134,7 @@ export function CashPage() {
                         <MoneyText value={ledger.opening} />
                       </td>
                     </tr>
-                    {ledger.entries.map((e) => {
+                    {shown.map((e) => {
                       const src = sourceLink(db, e.journal)
                       return (
                         <tr key={e.line.id} className={table.row}>
@@ -144,10 +156,9 @@ export function CashPage() {
                   </tbody>
                 </table>
               </div>
-            )}
-          </Panel>
-        )}
-      </div>
+          )}
+        </Panel>
+      )}
       <Notice tone="info" className="mt-4">
         {t('Bank statement import and reconciliation arrive in Phase 2.')}
       </Notice>
