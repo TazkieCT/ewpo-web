@@ -11,23 +11,23 @@ import { Button, ErrorNotice, Field, fieldErrors, Input, LinkButton, Notice, use
 function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const t = useT()
   return (
-    <div className="flex min-h-screen flex-col items-center px-4 py-10">
-      <div className="flex w-full max-w-sm items-center justify-between">
-        <Link to="/login" className="flex items-center gap-2">
-          <img src="/favicon.svg" alt="" className="h-7 w-7" />
-          <span className="text-base font-semibold">Ewpo</span>
-        </Link>
-        <LanguageToggle />
-      </div>
-      <div className="mt-8 w-full max-w-sm rounded-lg border border-line bg-surface p-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-nav px-4 py-10">
+      <div className="w-full max-w-sm rounded-lg bg-surface p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <Link to="/login" className="flex items-center gap-2">
+            <img src="/favicon.svg" alt="" className="h-7 w-7" />
+            <span className="text-base font-bold">Ewpo</span>
+          </Link>
+          <LanguageToggle />
+        </div>
         <h1 className="text-lg font-semibold">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
         <div className="mt-5">{children}</div>
+        {footer && <div className="mt-4 border-t border-line pt-3 text-center text-sm text-muted">{footer}</div>}
       </div>
-      {footer && <div className="mt-4 w-full max-w-sm text-center text-sm text-muted">{footer}</div>}
-      <p className="mt-8 max-w-sm text-center text-xs text-muted">
+      <p className="mt-6 max-w-sm text-center text-xs text-nav-muted">
         {t('Preview build: emails are not sent. They appear in the')}{' '}
-        <Link to="/outbox" className="text-brand hover:underline">
+        <Link to="/outbox" className="text-[#a9c1ff] hover:underline">
           {t('simulated outbox')}
         </Link>
         .
