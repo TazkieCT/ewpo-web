@@ -13,6 +13,7 @@ const TABS = [
   { key: 'company', label: 'Company' },
   { key: 'users', label: 'Users and roles' },
   { key: 'numbering', label: 'Document numbering' },
+  { key: 'tax', label: 'Tax' },
 ] as const
 
 export function SettingsPage() {
@@ -23,7 +24,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t('Settings')} subtitle={can('settings.edit') ? undefined : t('Only the Owner can change settings. You can view them.')} />
-      <div className="mb-4 flex gap-1 border-b border-line" role="tablist">
+      <div className="mb-3 flex flex-wrap gap-1" role="tablist">
         {TABS.map((tb) => (
           <button
             key={tb.key}
@@ -31,7 +32,7 @@ export function SettingsPage() {
             aria-selected={tab === tb.key}
             type="button"
             onClick={() => setParams({ tab: tb.key })}
-            className={cx('-mb-px border-b-2 px-3 py-2 text-sm', tab === tb.key ? 'border-brand font-medium text-brand' : 'border-transparent text-muted hover:text-ink')}
+            className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', tab === tb.key ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}
           >
             {t(tb.label)}
           </button>
@@ -40,6 +41,7 @@ export function SettingsPage() {
       {tab === 'company' && <CompanyTab />}
       {tab === 'users' && <UsersTab />}
       {tab === 'numbering' && <NumberingTab />}
+      {tab === 'tax' && <TaxTab />}
     </>
   )
 }
@@ -105,6 +107,41 @@ function UsersTab() {
         <div className="p-4">
           <MemberList />
         </div>
+      </Panel>
+    </div>
+  )
+}
+
+// Read-only for now: configurable rates are a Phase 2 requirement (FR-090).
+function TaxTab() {
+  const t = useT()
+  const { db, companyId, money } = useApp()
+  const rates = scoped(db.taxRates, companyId)
+  return (
+    <div className="flex max-w-2xl flex-col gap-3">
+      <Panel title={t('Rates in use')} bodyClass="p-0">
+        <table className={table.table}>
+          <thead>
+            <tr>
+              <th className={table.th}>{t('Name')}</th>
+              <th className={table.thNum}>{t('Rate')}</th>
+              <th className={table.th}>{t('Status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rates.map((r) => (
+              <tr key={r.id}>
+                <td className={table.td}>{r.name}</td>
+                <td className={table.tdNum}>{Number(r.rate)}%</td>
+                <td className={table.td}>{r.isActive ? t('Active') : t('Inactive')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      <Panel title={t('VAT with the alternative tax base (Phase 2)')}>
+        <p className="text-muted">{t('The statutory rate is 12% on a tax base of 11/12 of the price, so general goods and services carry 11%. Luxury goods use the full price.')}</p>
+        <p className="num mt-2">{t('Example for a price of {price}: tax base {base}, VAT {vat}', { price: money('1200000.00'), base: money('1100000.00'), vat: money('132000.00') })}</p>
       </Panel>
     </div>
   )
