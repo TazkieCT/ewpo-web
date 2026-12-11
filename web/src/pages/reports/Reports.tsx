@@ -193,12 +193,14 @@ function sectionCells(title: string, s: ReportSection, t: (k: string, p?: Record
 
 export function ProfitLossReport() {
   const t = useT()
-  const { db, companyId, date, company } = useApp()
+  const { lang } = useLang()
+  const { db, companyId, date, company, money } = useApp()
   const r = useRange('range')
   const pl = profitLoss(db, companyId, r.from, r.to)
   const [revenue, cogs, expense, otherIncome, otherExpense] = pl.sections
   const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
   const empty = pl.sections.every((s) => s.rows.length === 0)
+  const margin = (v: Decimal, base: Decimal) => (base.isZero() ? '' : t('{pct}% of revenue', { pct: v.div(base).times(100).toNumber().toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB', { maximumFractionDigits: 1 }) }))
   return (
     <ReportFrame
       title={t('Profit and loss')}
@@ -220,6 +222,22 @@ export function ProfitLossReport() {
         ])
       }
     >
+      {!empty && (
+        <div className="no-print mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: t('Revenue'), value: revenue.total, note: '' },
+            { label: t('Gross profit'), value: pl.grossProfit, note: margin(pl.grossProfit, revenue.total) },
+            { label: t('Operating profit'), value: pl.operatingProfit, note: margin(pl.operatingProfit, revenue.total) },
+            { label: pl.netProfit.isNegative() ? t('Net loss') : t('Net profit'), value: pl.netProfit, note: margin(pl.netProfit, revenue.total) },
+          ].map((x) => (
+            <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+              <p className="text-xs text-muted">{x.label}</p>
+              <p className={cx('num text-lg font-semibold', x.value.isNegative() && 'text-danger')}>{money(x.value)}</p>
+              {x.note && <p className="text-xs text-muted">{x.note}</p>}
+            </div>
+          ))}
+        </div>
+      )}
       {empty ? (
         <EmptyState title={t('No revenue or expenses posted in this period.')} body={t('Choose another period, or issue invoices and approve bills to see figures here.')} />
       ) : (

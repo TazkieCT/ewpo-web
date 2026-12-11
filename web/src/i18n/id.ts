@@ -968,4 +968,5 @@ export const id: Record<string, string> = {
   'The statutory rate is 12% on a tax base of 11/12 of the price, so general goods and services carry 11%. Luxury goods use the full price.': 'Tarif resmi 12% dikenakan atas DPP 11/12 dari harga, sehingga barang dan jasa umum menanggung 11%. Barang mewah memakai harga penuh.',
   'Example for a price of {price}: tax base {base}, VAT {vat}': 'Contoh harga {price}: DPP {base}, PPN {vat}',
   'Step {step} of {total}': 'Langkah {step} dari {total}',
+  '{pct}% of revenue': '{pct}% dari pendapatan',
 }
