@@ -1,11 +1,12 @@
-import type Decimal from 'decimal.js'
+import Decimal from 'decimal.js'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { scoped, useApp } from '../../app/useApp'
-import { addMonths, daysInMonth, parseISO, toISO } from '../../domain/dates'
+import { percentChange } from '../../domain/dashboard'
+import { addDays, addMonths, daysInMonth, parseISO, toISO } from '../../domain/dates'
 import { balanceSheet, cashFlow, generalLedger, profitLoss, trialBalance, type ReportSection } from '../../domain/reports'
 import type { Account } from '../../domain/types'
-import { useT } from '../../i18n'
+import { useLang, useT } from '../../i18n'
 import { Button, cx, EmptyState, Field, Input, Notice, PageHeader, Panel, Select, table } from '../../ui/kit'
 import { AccountSelect, SOURCE_LABEL, sourceLink } from '../../ui/widgets'
 import { b, downloadExcel, n, type Cell } from './export'
@@ -243,67 +244,140 @@ export function ProfitLossReport() {
 
 export function BalanceSheetReport() {
   const t = useT()
-  const { db, companyId, date, company } = useApp()
+  const { db, companyId, date, company, money } = useApp()
+  const { lang } = useLang()
   const r = useRange('asof')
+  const compare = r.params.get('compare') ?? 'month'
   const bs = balanceSheet(db, companyId, r.to)
   const fy = db.fiscalYears.find((f) => f.companyId === companyId && f.startDate <= r.to && f.endDate >= r.to)
   const glFrom = fy?.startDate ?? r.to
+  const { y, m } = parseISO(r.to)
+  // Comparison date (FR-105): end of last month or of the previous fiscal year.
+  const compareTo = compare === 'month' ? addDays(toISO(y, m, 1), -1) : compare === 'year' ? addDays(fy?.startDate ?? toISO(y, 1, 1), -1) : undefined
+  const prior = compareTo ? balanceSheet(db, companyId, compareTo) : undefined
   const period = t('As of {date}', { date: date(r.to) })
   const [current, fixed] = bs.assets
   const [curLiab, ltLiab] = bs.liabilities
+
+  type Row = { key: string; kind: 'head' | 'account' | 'total' | 'grand'; label: string; code?: string; to?: string; a?: Decimal; b?: Decimal }
+  const rows: Row[] = []
+  // Accounts with a balance on either date, so nothing disappears from view.
+  const addSection = (title: string, now: ReportSection, before: ReportSection | undefined, total = true) => {
+    const byId = new Map<string, { account: Account; a: Decimal; b: Decimal }>()
+    for (const x of now.rows) byId.set(x.account.id, { account: x.account, a: x.amount, b: new Decimal(0) })
+    for (const x of before?.rows ?? []) byId.set(x.account.id, { account: x.account, a: byId.get(x.account.id)?.a ?? new Decimal(0), b: x.amount })
+    if (!byId.size) return
+    rows.push({ key: `h-${title}`, kind: 'head', label: title })
+    for (const x of [...byId.values()].sort((p, q) => p.account.code.localeCompare(q.account.code))) {
+      rows.push({ key: x.account.id, kind: 'account', code: x.account.code, label: x.account.name, to: glLink(x.account.id, glFrom, r.to), a: x.a, b: x.b })
+    }
+    if (total) rows.push({ key: `t-${title}`, kind: 'total', label: t('Total {section}', { section: title.toLowerCase() }), a: now.total, b: before?.total })
+  }
+  addSection(t('Current assets'), current, prior?.assets[0])
+  addSection(t('Fixed assets'), fixed, prior?.assets[1])
+  rows.push({ key: 'assets', kind: 'grand', label: t('Total assets'), a: bs.totalAssets, b: prior?.totalAssets })
+  addSection(t('Current liabilities'), curLiab, prior?.liabilities[0])
+  addSection(t('Long-term liabilities'), ltLiab, prior?.liabilities[1])
+  rows.push({ key: 'liabilities', kind: 'total', label: t('Total liabilities'), a: bs.totalLiabilities, b: prior?.totalLiabilities })
+  addSection(t('Equity'), bs.equity, prior?.equity, false)
+  rows.push({ key: 'earnings', kind: 'account', label: t('Current year earnings'), to: fy ? `/reports/profit-loss?from=${fy.startDate}&to=${r.to}` : undefined, a: bs.currentEarnings, b: prior?.currentEarnings })
+  rows.push({ key: 'equity', kind: 'total', label: t('Total equity'), a: bs.totalEquity, b: prior?.totalEquity })
+  rows.push({ key: 'all', kind: 'grand', label: t('Total liabilities and equity'), a: bs.totalLiabilities.plus(bs.totalEquity), b: prior?.totalLiabilities.plus(prior.totalEquity) })
+
+  const change = (row: Row) => (row.a && row.b ? row.a.minus(row.b) : undefined)
+  const percent = (row: Row) => (row.a && row.b ? percentChange(row.a, row.b) : undefined)
+  const cellClass = 'px-4 py-1.5 text-right'
+
   return (
     <ReportFrame
       title={t('Balance sheet')}
-      period={period}
-      filters={<RangeFilter {...r} asOf />}
+      period={compareTo ? t('As of {date}, compared with {other}', { date: date(r.to), other: date(compareTo) }) : period}
+      filters={
+        <>
+          <RangeFilter {...r} asOf />
+          <div className="no-print -mt-1 mb-4 w-64">
+            <Field label={t('Compare with')}>
+              {(id) => (
+                <Select id={id} value={compare} onChange={(e) => r.set({ compare: e.target.value })}>
+                  <option value="month">{t('End of last month')}</option>
+                  <option value="year">{t('End of last fiscal year')}</option>
+                  <option value="none">{t('No comparison')}</option>
+                </Select>
+              )}
+            </Field>
+          </div>
+        </>
+      }
       check={!bs.balanced && <Notice tone="danger" className="mb-4">{t('Assets do not equal liabilities plus equity. Contact support: this should never happen.')}</Notice>}
       onExcel={() =>
         downloadExcel(`balance-sheet-${r.to}`, t('Balance sheet'), [
           [b(company?.name ?? '')],
           [b(t('Balance sheet')), period],
           [],
-          ...sectionCells(t('Current assets'), current, t),
-          ...sectionCells(t('Fixed assets'), fixed, t),
-          [b(t('Total assets')), n(bs.totalAssets, true)],
-          [],
-          ...sectionCells(t('Current liabilities'), curLiab, t),
-          ...sectionCells(t('Long-term liabilities'), ltLiab, t),
-          [b(t('Total liabilities')), n(bs.totalLiabilities, true)],
-          ...sectionCells(t('Equity'), bs.equity, t).slice(0, -1),
-          [t('Current year earnings'), n(bs.currentEarnings)],
-          [b(t('Total equity')), n(bs.totalEquity, true)],
-          [b(t('Total liabilities and equity')), n(bs.totalLiabilities.plus(bs.totalEquity), true)],
+          [b(t('Account')), b(date(r.to)), ...(compareTo ? [b(date(compareTo)), b(t('Change'))] : [])],
+          ...rows.map((row): Cell[] =>
+            row.kind === 'head'
+              ? [b(row.label)]
+              : [
+                  row.code ? `${row.code} ${row.label}` : row.label,
+                  n(row.a!, row.kind !== 'account'),
+                  ...(compareTo ? [n(row.b ?? new Decimal(0)), n(change(row) ?? new Decimal(0))] : []),
+                ],
+          ),
         ])
       }
     >
-      <table className="w-full text-sm">
-        <tbody>
-          <SectionRows section={current} from={glFrom} to={r.to} title={t('Current assets')} />
-          <SectionRows section={fixed} from={glFrom} to={r.to} title={t('Fixed assets')} />
-          <TotalRow label={t('Total assets')} value={bs.totalAssets} double />
-          <SectionRows section={curLiab} from={glFrom} to={r.to} title={t('Current liabilities')} />
-          <SectionRows section={ltLiab} from={glFrom} to={r.to} title={t('Long-term liabilities')} />
-          <TotalRow label={t('Total liabilities')} value={bs.totalLiabilities} />
-          <SectionRows section={bs.equity} from={glFrom} to={r.to} title={t('Equity')} noTotal />
-          <tr className={table.row}>
-            <td className="py-1.5 pr-3 pl-7">
-              {fy ? (
-                <Link to={`/reports/profit-loss?from=${fy.startDate}&to=${r.to}`} className="hover:text-brand hover:underline">
-                  {t('Current year earnings')}
-                </Link>
-              ) : (
-                t('Current year earnings')
+      <div className={table.wrap}>
+        <table className="w-full text-sm">
+          <thead>
+            <tr>
+              <th className={table.th}>{t('Account')}</th>
+              <th className={table.thNum}>{date(r.to)}</th>
+              {compareTo && (
+                <>
+                  <th className={table.thNum}>{date(compareTo)}</th>
+                  <th className={table.thNum}>{t('Change')}</th>
+                  <th className={table.thNum}>%</th>
+                </>
               )}
-              <p className="text-xs text-muted">{t('Profit not yet moved to Retained Earnings by a year-end close')}</p>
-            </td>
-            <td className="px-4 py-1.5 text-right">
-              <Amount value={bs.currentEarnings} />
-            </td>
-          </tr>
-          <TotalRow label={t('Total equity')} value={bs.totalEquity} />
-          <TotalRow label={t('Total liabilities and equity')} value={bs.totalLiabilities.plus(bs.totalEquity)} double />
-        </tbody>
-      </table>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) =>
+              row.kind === 'head' ? (
+                <tr key={row.key}>
+                  <td colSpan={compareTo ? 5 : 2} className="px-4 pt-4 pb-1 text-xs font-semibold text-muted">
+                    {row.label}
+                  </td>
+                </tr>
+              ) : (
+                <tr key={row.key} className={cx(row.kind === 'account' ? table.row : 'bg-canvas/60 font-semibold', row.kind === 'grand' && 'border-b-4 border-double border-line-strong')}>
+                  <td className={cx('py-1.5 pr-3', row.kind === 'account' ? 'pl-7' : 'pl-4')}>
+                    {row.to ? (
+                      <Link to={row.to} className="hover:text-brand hover:underline">
+                        {row.code && <span className="mr-1.5 font-mono text-xs text-muted">{row.code}</span>}
+                        {row.label}
+                      </Link>
+                    ) : (
+                      row.label
+                    )}
+                  </td>
+                  <td className={cellClass}>
+                    <Amount value={row.a!} />
+                  </td>
+                  {compareTo && (
+                    <>
+                      <td className={cellClass}>{row.b && <Amount value={row.b} />}</td>
+                      <td className={cellClass}>{change(row) && <span className="num">{money(change(row)!)}</span>}</td>
+                      <td className={cx(cellClass, 'num text-muted')}>{percent(row) === undefined ? '—' : `${percent(row)!.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}%`}</td>
+                    </>
+                  )}
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
     </ReportFrame>
   )
 }

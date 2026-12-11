@@ -955,4 +955,10 @@ export const id: Record<string, string> = {
   'All periods are closed.': 'Semua periode sudah ditutup.',
   'Close history': 'Riwayat penutupan',
   'Open report': 'Buka laporan',
+  'As of {date}, compared with {other}': 'Per {date}, dibandingkan dengan {other}',
+  'Compare with': 'Bandingkan dengan',
+  'End of last month': 'Akhir bulan lalu',
+  'End of last fiscal year': 'Akhir tahun buku lalu',
+  'No comparison': 'Tanpa pembanding',
+  'Change': 'Perubahan',
 }
