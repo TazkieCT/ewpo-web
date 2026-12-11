@@ -132,6 +132,21 @@ function ReportFrame({ title, period, filters, onExcel, children, check }: { tit
   )
 }
 
+function SummaryCards({ items }: { items: Array<{ label: string; value: Decimal; note?: string }> }) {
+  const { money } = useApp()
+  return (
+    <div className="no-print mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((x) => (
+        <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+          <p className="text-xs text-muted">{x.label}</p>
+          <p className={cx('num text-lg font-semibold', x.value.isNegative() && 'text-danger')}>{money(x.value)}</p>
+          {x.note && <p className="text-xs text-muted">{x.note}</p>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function glLink(accountId: string, from: string, to: string) {
   return `/reports/general-ledger?account=${accountId}&from=${from}&to=${to}`
 }
@@ -194,7 +209,7 @@ function sectionCells(title: string, s: ReportSection, t: (k: string, p?: Record
 export function ProfitLossReport() {
   const t = useT()
   const { lang } = useLang()
-  const { db, companyId, date, company, money } = useApp()
+  const { db, companyId, date, company } = useApp()
   const r = useRange('range')
   const pl = profitLoss(db, companyId, r.from, r.to)
   const [revenue, cogs, expense, otherIncome, otherExpense] = pl.sections
@@ -206,6 +221,18 @@ export function ProfitLossReport() {
       title={t('Profit and loss')}
       period={period}
       filters={<RangeFilter {...r} />}
+      check={
+        !empty && (
+          <SummaryCards
+            items={[
+              { label: t('Revenue'), value: revenue.total },
+              { label: t('Gross profit'), value: pl.grossProfit, note: margin(pl.grossProfit, revenue.total) },
+              { label: t('Operating profit'), value: pl.operatingProfit, note: margin(pl.operatingProfit, revenue.total) },
+              { label: pl.netProfit.isNegative() ? t('Net loss') : t('Net profit'), value: pl.netProfit, note: margin(pl.netProfit, revenue.total) },
+            ]}
+          />
+        )
+      }
       onExcel={() =>
         downloadExcel(`profit-loss-${r.from}-${r.to}`, t('Profit and loss'), [
           [b(company?.name ?? '')],
@@ -222,22 +249,6 @@ export function ProfitLossReport() {
         ])
       }
     >
-      {!empty && (
-        <div className="no-print mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: t('Revenue'), value: revenue.total, note: '' },
-            { label: t('Gross profit'), value: pl.grossProfit, note: margin(pl.grossProfit, revenue.total) },
-            { label: t('Operating profit'), value: pl.operatingProfit, note: margin(pl.operatingProfit, revenue.total) },
-            { label: pl.netProfit.isNegative() ? t('Net loss') : t('Net profit'), value: pl.netProfit, note: margin(pl.netProfit, revenue.total) },
-          ].map((x) => (
-            <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
-              <p className="text-xs text-muted">{x.label}</p>
-              <p className={cx('num text-lg font-semibold', x.value.isNegative() && 'text-danger')}>{money(x.value)}</p>
-              {x.note && <p className="text-xs text-muted">{x.note}</p>}
-            </div>
-          ))}
-        </div>
-      )}
       {empty ? (
         <EmptyState title={t('No revenue or expenses posted in this period.')} body={t('Choose another period, or issue invoices and approve bills to see figures here.')} />
       ) : (
@@ -404,7 +415,7 @@ export function BalanceSheetReport() {
 
 export function CashFlowReport() {
   const t = useT()
-  const { db, companyId, date, company } = useApp()
+  const { db, companyId, date, company, money } = useApp()
   const r = useRange('range')
   const cf = cashFlow(db, companyId, r.from, r.to)
   const period = t('{from} to {to}', { from: date(r.from), to: date(r.to) })
@@ -434,7 +445,19 @@ export function CashFlowReport() {
       title={t('Cash flow statement')}
       period={period}
       filters={<RangeFilter {...r} />}
-      check={!cf.reconciled && <Notice tone="danger" className="mb-4">{t('The cash flow does not reconcile to the cash balances. Contact support: this should never happen.')}</Notice>}
+      check={
+        <>
+          {!cf.reconciled && <Notice tone="danger" className="mb-4">{t('The cash flow does not reconcile to the cash balances. Contact support: this should never happen.')}</Notice>}
+          <SummaryCards
+            items={[
+              { label: t('Net cash from operating activities'), value: cf.operatingTotal },
+              { label: t('Net cash from investing activities'), value: cf.investingTotal },
+              { label: t('Net cash from financing activities'), value: cf.financingTotal },
+              { label: t('Net change in cash'), value: cf.netChange, note: `${t('Cash at the start')}: ${money(cf.openingCash)}` },
+            ]}
+          />
+        </>
+      }
       onExcel={() =>
         downloadExcel(`cash-flow-${r.from}-${r.to}`, t('Cash flow statement'), [
           [b(company?.name ?? '')],
