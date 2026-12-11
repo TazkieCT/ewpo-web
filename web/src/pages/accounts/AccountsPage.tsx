@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { accountInUse, createAccount, deleteAccount, setAccountActive, updateAccount, type AccountInput } from '../../api/accounts'
@@ -36,12 +37,15 @@ export function AccountsPage() {
   const t = useT()
   const { db, companyId, today, can } = useApp()
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
-  const [showInactive, setShowInactive] = useState(false)
+  const [view, setView] = useState<'all' | 'active' | 'inactive'>('active')
+  const [typeFilter, setTypeFilter] = useState<AccountType | ''>('')
   const [query, setQuery] = useState('')
   const totals = accountTotals(db, companyId, { to: today })
   const q = query.trim().toLowerCase()
-  const accounts = scoped(db.accounts, companyId)
-    .filter((a) => (showInactive || a.isActive) && (!q || a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)))
+  const all = scoped(db.accounts, companyId)
+  const inView = (a: Account, v: typeof view) => v === 'all' || (v === 'active') === a.isActive
+  const accounts = all
+    .filter((a) => inView(a, view) && (!typeFilter || a.type === typeFilter) && (!q || a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)))
     .sort((a, b) => a.code.localeCompare(b.code))
   const editable = can('accounts.edit')
 
@@ -61,14 +65,27 @@ export function AccountsPage() {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder={t('Search code or name')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search code or name')} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          {t('Show inactive accounts')}
-        </label>
+      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+        {TYPES.map((type) => (
+          <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(typeFilter === type ? '' : type)} className={cx('rounded-lg border bg-surface px-3.5 py-2.5 text-left', typeFilter === type ? 'border-brand shadow-[inset_0_0_0_1px_var(--color-brand)]' : 'border-line hover:border-line-strong')}>
+            <span className="block text-xs text-muted">{t(TYPE_LABEL[type])}</span>
+            <span className="num block text-[15px] font-semibold">
+              <MoneyText value={all.filter((x) => x.type === type).reduce((acc, x) => acc.plus(normalBalance(x, totals.get(x.id))), new Decimal(0))} />
+            </span>
+          </button>
+        ))}
       </div>
       <Panel bodyClass="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div role="group" aria-label={t('Status')} className="flex gap-1">
+            {([['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']] as const).map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                {t(label)} <span className="num">{all.filter((x) => inView(x, key)).length}</span>
+              </button>
+            ))}
+          </div>
+          <Input className="h-8 max-w-56" placeholder={t('Search code or name')} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Search code or name')} />
+        </div>
         <div className={table.wrap}>
           <table className={table.table}>
             <thead>
@@ -94,7 +111,7 @@ export function AccountsPage() {
                     const parent = a.parentId ? db.accounts.find((x) => x.id === a.parentId) : undefined
                     return (
                       <tr key={a.id} className={cx(table.row, !a.isActive && 'text-faint')}>
-                        <td className={cx(table.td, 'num')}>{a.code}</td>
+                        <td className={cx(table.td, 'font-mono text-xs')}>{a.code}</td>
                         <td className={table.td}>
                           {can('reports.view') ? (
                             <Link to={`/reports/general-ledger?account=${a.id}`} className="hover:text-brand hover:underline">
