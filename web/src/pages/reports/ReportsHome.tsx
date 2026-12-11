@@ -15,12 +15,13 @@ export function ReportsHome() {
   return (
     <>
       <PageHeader title={t('Reports')} subtitle={t('Built from posted journals only. Drafts never appear. Every figure opens the entries behind it.')} />
-      <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {REPORTS.map((r) => (
           <li key={r.to}>
-            <Link to={r.to} className="block px-4 py-3 hover:bg-canvas">
-              <p className="font-medium text-brand">{t(r.title)}</p>
-              <p className="text-sm text-muted">{t(r.body)}</p>
+            <Link to={r.to} className="flex h-full flex-col gap-1.5 rounded-lg border border-line bg-surface px-4 py-3.5 hover:border-brand">
+              <span className="text-[15px] font-semibold">{t(r.title)}</span>
+              <span className="flex-1 text-xs text-muted">{t(r.body)}</span>
+              <span className="text-xs font-medium text-brand">{t('Open report')} →</span>
             </Link>
           </li>
         ))}

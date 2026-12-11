@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js'
 import type { ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { scoped, useApp } from '../../app/useApp'
 import { addMonths, daysInMonth, parseISO, toISO } from '../../domain/dates'
 import { balanceSheet, cashFlow, generalLedger, profitLoss, trialBalance, type ReportSection } from '../../domain/reports'
@@ -76,11 +76,34 @@ function RangeFilter({ from, to, set, presets, asOf }: { from: string; to: strin
   )
 }
 
+const REPORT_TABS = [
+  { to: '/reports/balance-sheet', label: 'Balance sheet' },
+  { to: '/reports/profit-loss', label: 'Profit and loss' },
+  { to: '/reports/cash-flow', label: 'Cash flow' },
+  { to: '/reports/trial-balance', label: 'Trial balance' },
+  { to: '/reports/general-ledger', label: 'General ledger' },
+]
+
+// Switches between the statements without going back to the report list.
+function ReportTabs() {
+  const t = useT()
+  return (
+    <nav aria-label={t('Reports')} className="no-print mb-3 flex flex-wrap gap-1">
+      {REPORT_TABS.map((r) => (
+        <NavLink key={r.to} to={r.to} className={({ isActive }) => cx('inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium', isActive ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}>
+          {t(r.label)}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
 function ReportFrame({ title, period, filters, onExcel, children, check }: { title: string; period: string; filters: ReactNode; onExcel?: () => void; children: ReactNode; check?: ReactNode }) {
   const t = useT()
   const { company, can } = useApp()
   return (
     <>
+      <ReportTabs />
       <div className="no-print">
         <PageHeader
           back={{ to: '/reports', label: t('Reports') }}

@@ -954,4 +954,5 @@ export const id: Record<string, string> = {
   '{blockers} blocking, {warnings} warnings': '{blockers} penghalang, {warnings} peringatan',
   'All periods are closed.': 'Semua periode sudah ditutup.',
   'Close history': 'Riwayat penutupan',
+  'Open report': 'Buka laporan',
 }
