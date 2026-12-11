@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { createAndPostJournal, deleteJournalDraft, postJournalDraft, reverseJournal, saveJournalDraft } from '../../api/journals'
 import { scoped, useApp } from '../../app/useApp'
+import { periodLabel } from '../../domain/dates'
 import { D, sum } from '../../domain/money'
+import { accountTotals, normalBalance } from '../../domain/reports'
 import type { Journal } from '../../domain/types'
-import { useT } from '../../i18n'
+import { useLang, useT } from '../../i18n'
 import { Button, cx, Dl, EmptyState, ErrorNotice, Field, Input, LinkButton, Modal, MoneyInput, MoneyText, Notice, PageHeader, Panel, Select, StatusBadge, table, useAction } from '../../ui/kit'
 import { useToast } from '../../ui/toast'
 import { AccountSelect, Attachments, SOURCE_LABEL, sourceLink } from '../../ui/widgets'
@@ -133,6 +135,7 @@ const blankLine = (): LineDraft => ({ key: lineKey++, accountId: '', description
 // UC-06 / process flow 4.
 export function JournalForm() {
   const t = useT()
+  const { lang } = useLang()
   const navigate = useNavigate()
   const toast = useToast()
   const { id } = useParams()
@@ -155,6 +158,18 @@ export function JournalForm() {
   const difference = debit.minus(credit)
   const update = (key: number, patch: Partial<LineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const input = () => ({ entryDate, memo, lines: lines.map((l) => ({ accountId: l.accountId, description: l.description, debit: l.debit, credit: l.credit })) })
+  const period = db.periods.find((p) => p.companyId === companyId && p.startDate <= entryDate && p.endDate >= entryDate)
+  const balanced = difference.isZero() && !debit.isZero()
+  // What posting does to each account used, as of the journal date.
+  const totals = accountTotals(db, companyId, { to: entryDate })
+  const impact = [...new Set(lines.map((l) => l.accountId).filter(Boolean))].map((accountId) => {
+    const account = db.accounts.find((a) => a.id === accountId)!
+    const before = normalBalance(account, totals.get(accountId))
+    const mine = lines.filter((l) => l.accountId === accountId)
+    const net = sum(mine.map((l) => l.debit || '0')).minus(sum(mine.map((l) => l.credit || '0')))
+    const debitSide = account.type === 'asset' || account.type === 'expense'
+    return { account, before, after: debitSide ? before.plus(net) : before.minus(net) }
+  })
 
   async function save(post: boolean) {
     const currentId = existing?.id ?? savedDraftId
@@ -182,7 +197,22 @@ export function JournalForm() {
   return (
     <>
       <PageHeader title={existing ? t('Edit draft journal') : t('New journal')} back={{ to: '/journals', label: t('Journals') }} />
-      <Panel>
+      <dl className="mb-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
+        {[
+          { label: t('Number'), value: t('Assigned when posted') },
+          { label: t('Period'), value: period ? `${periodLabel(period.startDate, lang)} · ${period.status === 'open' ? t('Open') : t('Closed')}` : t('No period for this date') },
+          { label: t('Source'), value: t('Manual journal') },
+          { label: t('Currency'), value: 'IDR' },
+        ].map((x) => (
+          <div key={x.label} className="bg-surface px-3 py-2">
+            <dt className="text-[11px] text-muted">{x.label}</dt>
+            <dd className={cx('font-medium', x.label === t('Period') && period?.status !== 'open' && 'text-danger')}>{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <Panel>
         <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
           <Field label={t('Date')} required>
             {(fid) => <Input id={fid} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />}
@@ -192,14 +222,16 @@ export function JournalForm() {
           </Field>
         </div>
 
-        <div className={cx(table.wrap, 'mt-5 rounded-md border border-line')}>
+          </Panel>
+          <Panel bodyClass="p-0">
+        <div className={table.wrap}>
           <table className={table.table}>
             <thead>
               <tr>
-                <th className={cx(table.th, 'min-w-60')}>{t('Account')}</th>
-                <th className={cx(table.th, 'min-w-40')}>{t('Description')}</th>
-                <th className={cx(table.thNum, 'w-40')}>{t('Debit')}</th>
-                <th className={cx(table.thNum, 'w-40')}>{t('Credit')}</th>
+                <th className={cx(table.th, 'min-w-52')}>{t('Account')}</th>
+                <th className={cx(table.th, 'min-w-32')}>{t('Description')}</th>
+                <th className={cx(table.thNum, 'min-w-32')}>{t('Debit')}</th>
+                <th className={cx(table.thNum, 'min-w-32')}>{t('Credit')}</th>
                 <th className={cx(table.th, 'w-10')} />
               </tr>
             </thead>
@@ -244,25 +276,54 @@ export function JournalForm() {
             </tfoot>
           </table>
         </div>
-        <p className={cx('mt-2 text-right text-sm', difference.isZero() ? 'text-ok' : 'text-danger')} aria-live="polite">
-          {difference.isZero() ? (debit.isZero() ? t('Enter the amounts.') : t('Balanced')) : t('Difference: {amount}', { amount: money(difference.abs()) })}
-        </p>
-        <ErrorNotice error={action.error} className="mt-3" />
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted">{t('Attach supporting files from the journal page after saving.')}</p>
-          <div className="flex gap-2">
-            <Button onClick={() => save(false)} disabled={action.pending}>
-              {t('Save draft')}
-            </Button>
-            {can('journals.post') && (
-              <Button variant="primary" onClick={() => save(true)} disabled={action.pending || !difference.isZero() || debit.isZero()}>
-                {t('Post journal')}
-              </Button>
-            )}
-          </div>
+          </Panel>
         </div>
-        {!can('journals.post') && <p className="mt-2 text-right text-xs text-muted">{t('An Accountant or Owner reviews and posts your draft.')}</p>}
-      </Panel>
+        <Panel title={t('Effect on account balances')} className="min-w-0">
+          {impact.length === 0 ? (
+            <p className="text-xs text-muted">{t('Choose accounts to see their balances.')}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line text-xs">
+              {impact.map((x) => (
+                <li key={x.account.id} className="py-1.5 first:pt-0 last:pb-0">
+                  <span className="font-mono text-muted">{x.account.code}</span> {x.account.name}
+                  <span className="num block text-muted">
+                    {money(x.before)} → <strong className="text-ink">{money(x.after)}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+      <ErrorNotice error={action.error} className="mt-3" />
+      <div className={cx('mt-3 flex flex-wrap items-center gap-4 rounded-lg border px-3.5 py-2.5', balanced ? 'border-ok/30 bg-ok-soft' : 'border-danger/30 bg-danger-soft')}>
+        <dl className="flex flex-wrap gap-5">
+          {[
+            { label: t('Debit'), value: debit },
+            { label: t('Credit'), value: credit },
+            { label: t('Difference'), value: difference.abs() },
+          ].map((x) => (
+            <div key={x.label}>
+              <dt className="text-[11px] text-muted">{x.label}</dt>
+              <dd className="num font-semibold">{money(x.value)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={cx('flex-1 text-xs', balanced ? 'text-ok' : 'text-danger')} aria-live="polite">
+          {balanced ? t('Balanced') : debit.isZero() && credit.isZero() ? t('Enter the amounts.') : t('Debit and credit are not equal yet.')}
+          <span className="block text-muted">{can('journals.post') ? t('Attach supporting files from the journal page after saving.') : t('An Accountant or Owner reviews and posts your draft.')}</span>
+        </p>
+        <div className="flex gap-2">
+          <Button onClick={() => save(false)} disabled={action.pending}>
+            {t('Save draft')}
+          </Button>
+          {can('journals.post') && (
+            <Button variant="primary" onClick={() => save(true)} disabled={action.pending || !balanced}>
+              {t('Post journal')}
+            </Button>
+          )}
+        </div>
+      </div>
     </>
   )
 }

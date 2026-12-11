@@ -943,4 +943,11 @@ export const id: Record<string, string> = {
   'Balance on that date': 'Saldo pada tanggal itu',
   'Balance after': 'Saldo setelahnya',
   'Enter the amount and category to see the journal.': 'Isi jumlah dan kategori untuk melihat jurnalnya.',
+  'Assigned when posted': 'Otomatis saat diposting',
+  'No period for this date': 'Tidak ada periode untuk tanggal ini',
+  'Currency': 'Mata uang',
+  'Effect on account balances': 'Dampak ke saldo akun',
+  'Choose accounts to see their balances.': 'Pilih akun untuk melihat saldonya.',
+  'Difference': 'Selisih',
+  'Debit and credit are not equal yet.': 'Debit dan kredit belum sama.',
 }
