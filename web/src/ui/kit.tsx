@@ -140,7 +140,7 @@ export function Panel({ title, actions, children, className, bodyClass }: { titl
 }
 
 export const table = {
-  wrap: 'overflow-x-auto',
+  wrap: 'relative overflow-x-auto',
   table: 'w-full border-collapse text-sm',
   th: 'border-b border-line bg-canvas px-3 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap',
   thNum: 'border-b border-line bg-canvas px-3 py-2 text-right text-xs font-semibold text-muted whitespace-nowrap',
