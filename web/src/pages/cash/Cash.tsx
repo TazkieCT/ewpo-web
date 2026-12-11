@@ -253,6 +253,14 @@ export function CashForm() {
   const available = sourceAccount ? normalBalance(sourceAccount, accountTotals(db, companyId, { to: date }).get(sourceAccount.id)) : undefined
   const short = type !== 'in' && available !== undefined && amount !== '' && D(amount).greaterThan(available)
 
+  // The journal this entry will post, and what it does to the chosen account.
+  const value = D(amount)
+  const accountOfBank = (id: string) => db.accounts.find((a) => a.id === banks.find((b) => b.id === id)?.accountId)
+  const other = type === 'transfer' ? accountOfBank(toBankAccountId) : db.accounts.find((a) => a.id === counterAccountId)
+  const debit = type === 'out' ? other : type === 'in' ? sourceAccount : other
+  const credit = type === 'in' ? other : sourceAccount
+  const after = available && (type === 'in' ? available.plus(value) : available.minus(value))
+
   return (
     <>
       <PageHeader title={t(TYPE_TITLE[type])} back={{ to: '/cash', label: t('Cash and bank') }} />
@@ -263,7 +271,8 @@ export function CashForm() {
           </Link>
         ))}
       </div>
-      <Panel className="max-w-2xl">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,640px)_300px]">
+      <Panel className="min-w-0">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('Date')} required error={errors.date}>
             {(id) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
@@ -342,6 +351,40 @@ export function CashForm() {
           </Button>
         </div>
       </Panel>
+      <aside className="flex min-w-0 flex-col gap-3">
+        {source && available && after && (
+          <Panel title={source.name}>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
+              <dt className="text-muted">{t('Balance on that date')}</dt>
+              <dd className="num text-right">{money(available)}</dd>
+              <dt className="border-t border-line pt-1.5 font-semibold">{t('Balance after')}</dt>
+              <dd className={cx('num border-t border-line pt-1.5 text-right font-semibold', after.isNegative() && 'text-danger')}>{money(after)}</dd>
+            </dl>
+          </Panel>
+        )}
+        <Panel title={t('Journal to be posted')}>
+          {!value.greaterThan(0) || !debit || !credit ? (
+            <p className="text-xs text-muted">{t('Enter the amount and category to see the journal.')}</p>
+          ) : (
+            <ul className="flex flex-col gap-1 text-xs">
+              {[
+                { account: debit, side: 'D' },
+                { account: credit, side: 'K' },
+              ].map((e) => (
+                <li key={e.side} className={cx('flex justify-between gap-2', e.side === 'K' && 'pl-3')}>
+                  <span>
+                    <span className="font-mono text-muted">{e.account.code}</span> {e.account.name}
+                  </span>
+                  <span className="num">
+                    {e.side} {money(value)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </aside>
+      </div>
     </>
   )
 }

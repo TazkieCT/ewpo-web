@@ -940,4 +940,7 @@ export const id: Record<string, string> = {
   'For example: the price per trip does not match the contract': 'Misalnya: harga per rit tidak sesuai kontrak',
   'A vendor is chosen': 'Pemasok sudah dipilih',
   'Search description': 'Cari keterangan',
+  'Balance on that date': 'Saldo pada tanggal itu',
+  'Balance after': 'Saldo setelahnya',
+  'Enter the amount and category to see the journal.': 'Isi jumlah dan kategori untuk melihat jurnalnya.',
 }
