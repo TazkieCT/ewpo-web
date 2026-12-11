@@ -23,7 +23,7 @@ export function JournalList() {
   const source = params.get('source') ?? ''
   const q = (params.get('q') ?? '').toLowerCase()
   const journals = scoped(db.journals, companyId)
-    .filter((j) => (!status || j.status === status) && (!source || (source === 'manual' ? ['manual', 'opening', 'reversal', 'year_end'].includes(j.sourceType) : j.sourceType !== 'manual')))
+    .filter((j) => (!status || journalStatus(j) === status) && (!source || (source === 'manual' ? ['manual', 'opening', 'reversal', 'year_end'].includes(j.sourceType) : j.sourceType !== 'manual')))
     .filter((j) => !q || j.memo.toLowerCase().includes(q) || (j.number ?? '').toLowerCase().includes(q))
     .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || (b.number ?? '~').localeCompare(a.number ?? '~'))
   const set = (k: string, v: string) => {
@@ -33,6 +33,7 @@ export function JournalList() {
     setParams(next, { replace: true })
   }
   const total = (j: Journal) => sum(j.lines.map((l) => l.debit))
+  const all = scoped(db.journals, companyId)
   return (
     <>
       <PageHeader
@@ -46,20 +47,28 @@ export function JournalList() {
           )
         }
       />
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Input className="max-w-xs" placeholder={t('Search number or memo')} aria-label={t('Search number or memo')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
-        <Select className="w-40" aria-label={t('Status')} value={status} onChange={(e) => set('status', e.target.value)}>
-          <option value="">{t('All statuses')}</option>
-          <option value="draft">{t('Draft')}</option>
-          <option value="posted">{t('Posted')}</option>
-        </Select>
-        <Select className="w-52" aria-label={t('Source')} value={source} onChange={(e) => set('source', e.target.value)}>
-          <option value="">{t('All sources')}</option>
-          <option value="manual">{t('Manual and adjusting entries')}</option>
-          <option value="document">{t('From documents')}</option>
-        </Select>
-      </div>
       <Panel bodyClass="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div role="group" aria-label={t('Status')} className="flex flex-wrap gap-1">
+            {([['', 'All'], ['draft', 'Draft'], ['posted', 'Posted'], ['reversed', 'Reversed']] as const).map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => set('status', key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                {t(label)} <span className="num">{all.filter((j) => !key || journalStatus(j) === key).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="w-56">
+              <Select className="h-8" aria-label={t('Source')} value={source} onChange={(e) => set('source', e.target.value)}>
+                <option value="">{t('All sources')}</option>
+                <option value="manual">{t('Manual and adjusting entries')}</option>
+                <option value="document">{t('From documents')}</option>
+              </Select>
+            </div>
+            <div className="w-56">
+              <Input className="h-8" placeholder={t('Search number or memo')} aria-label={t('Search number or memo')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
+            </div>
+          </div>
+        </div>
         {journals.length === 0 ? (
           <EmptyState
             title={status || source || q ? t('No journals match these filters.') : t('No journals yet.')}
