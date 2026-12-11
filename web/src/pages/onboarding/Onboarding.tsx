@@ -43,41 +43,59 @@ export function Onboarding() {
   )
 }
 
+// Navy rail with the four steps, the step's form beside it (design canvas).
 function Frame({ step, children, userName, onLogout }: { step: number; children: React.ReactNode; userName?: string; onLogout?: () => void }) {
   const t = useT()
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="flex shrink-0 flex-col gap-6 bg-nav px-6 py-6 text-nav-text lg:w-80">
+        <div className="flex items-center gap-2.5">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
-          <span className="text-base font-semibold">{t('Set up Ewpo')}</span>
+          <span className="text-base font-bold text-white">Ewpo</span>
         </div>
-        <div className="flex items-center gap-3 text-[13px] text-muted">
-          {userName && <span className="hidden sm:inline">{userName}</span>}
-          <LanguageToggle />
+        <div>
+          <p className="text-xs text-nav-muted">{t('Set up Ewpo')}</p>
+          {step >= 0 && (
+            <>
+              <p className="mt-0.5 text-lg font-semibold text-white">{t('Step {step} of {total}', { step: step + 1, total: STEPS.length })}</p>
+              <div aria-hidden className="mt-2.5 flex gap-1">
+                {STEPS.map((s, i) => (
+                  <span key={s} className={cx('h-1 flex-1 rounded-sm', i <= step ? 'bg-[#2f6bff]' : 'bg-nav-line')} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        {step >= 0 && (
+          <ol className="flex flex-col gap-3" aria-label={t('Setup steps')}>
+            {STEPS.map((s, i) => (
+              <li key={s} aria-current={i === step ? 'step' : undefined} className="flex items-center gap-2.5">
+                <span aria-hidden className={cx('flex h-5.5 w-5.5 items-center justify-center rounded-full border-2 text-[11px]', i < step ? 'border-[#1e7d57] bg-[#1e7d57] text-white' : i === step ? 'border-[#5b8cff] text-white' : 'border-[#3a4b64] text-nav-muted')}>
+                  {i < step ? '✓' : i + 1}
+                </span>
+                <span className={cx(i <= step && 'text-white', i === step && 'font-semibold')}>
+                  {t(s)}
+                  {i < step && <span className="sr-only"> ({t('done')})</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="mt-auto flex flex-wrap items-center gap-3 text-xs">
+          {userName && <span>{userName}</span>}
+          <span className="inline-flex rounded-md bg-surface">
+            <LanguageToggle />
+          </span>
           {onLogout && (
-            <button type="button" onClick={onLogout} className="hover:text-ink">
+            <button type="button" onClick={onLogout} className="text-[#a9c1ff] hover:underline">
               {t('Log out')}
             </button>
           )}
         </div>
-      </div>
-      {step >= 0 && (
-        <ol className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t('Setup steps')}>
-          {STEPS.map((s, i) => (
-            <li
-              key={s}
-              aria-current={i === step ? 'step' : undefined}
-              className={cx('rounded-md border px-3 py-2 text-[13px]', i === step ? 'border-brand bg-brand-soft font-medium text-brand' : i < step ? 'border-line bg-surface text-muted' : 'border-line bg-surface text-faint')}
-            >
-              <span className="mr-1 num">{i + 1}.</span>
-              {t(s)}
-              {i < step && <span className="sr-only"> ({t('done')})</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-      {children}
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
+        <div className="max-w-4xl">{children}</div>
+      </main>
     </div>
   )
 }
