@@ -1,11 +1,12 @@
 import Decimal from 'decimal.js'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { approveBill, deleteBillDraft, rejectBill, submitBill, voidBill } from '../../api/invoices'
+import { approveBill, deleteBillDraft, duplicateVendorRef, rejectBill, submitBill, systemAccount, voidBill } from '../../api/invoices'
 import { scoped, useApp } from '../../app/useApp'
-import { balanceDue, daysOverdue, displayStatus, isOverdue } from '../../domain/documents'
+import { balanceDue, billJournalLines, daysOverdue, displayStatus, isOverdue } from '../../domain/documents'
+import { money as toMoney } from '../../domain/money'
 import { useT } from '../../i18n'
-import { Button, cx, Dl, EmptyState, ErrorNotice, Input, LinkButton, MoneyText, Notice, PageHeader, Panel, ReasonDialog, StatusBadge, table, useAction } from '../../ui/kit'
+import { Button, cx, EmptyState, ErrorNotice, Field, Input, LinkButton, MoneyText, Notice, PageHeader, Panel, ReasonDialog, StatusBadge, table, Textarea, useAction } from '../../ui/kit'
 import { useToast } from '../../ui/toast'
 import { Attachments, JournalRef } from '../../ui/widgets'
 import { Totals } from '../shared/DocLines'
@@ -158,8 +159,9 @@ export function BillDetail() {
   const navigate = useNavigate()
   const toast = useToast()
   const { id } = useParams()
-  const { db, companyId, today, can, date, user } = useApp()
-  const [dialog, setDialog] = useState<'reject' | 'void' | null>(null)
+  const { db, companyId, today, can, date, user, money, timestamp } = useApp()
+  const [voiding, setVoiding] = useState(false)
+  const [comment, setComment] = useState('')
   const action = useAction()
   const bill = db.bills.find((b) => b.id === id && b.companyId === companyId)
   if (!bill) return <Notice tone="warn">{t('Bill not found.')}</Notice>
@@ -172,21 +174,44 @@ export function BillDetail() {
   const ownDraft = bill.status === 'draft' && can('documents.create') && (can('bills.approve') || bill.createdBy === user?.id)
   const userName = (uid?: string) => db.users.find((u) => u.id === uid)?.fullName
 
+  const files = scoped(db.attachments, companyId).filter((a) => a.entityType === 'bill' && a.entityId === bill.id)
+  const preview = files[0]
+  const deciding = bill.status === 'submitted' && can('bills.approve')
+  const period = db.periods.find((p) => p.companyId === companyId && p.startDate <= bill.issueDate && p.endDate >= bill.issueDate)
+  const accounts = bill.lines.map((l) => db.accounts.find((a) => a.id === l.accountId))
+  const checks = [
+    { ok: !bill.vendorRef || !duplicateVendorRef(db, companyId, bill.contactId, bill.vendorRef, bill.id), text: t('The vendor bill number is not used twice') },
+    { ok: files.length > 0, text: files.length > 0 ? t('The vendor document is attached') : t('No vendor document attached yet') },
+    { ok: period?.status === 'open', text: period?.status === 'open' ? t('The period of the bill date is open') : t('The bill date is not in an open period') },
+    { ok: accounts.every((a) => a?.isActive), text: accounts.every((a) => a?.isActive) ? t('All accounts are active') : t('A line uses an inactive account') },
+  ]
+  // Posted journal if there is one, otherwise what approval will post.
+  const journal = db.journals.find((j) => j.id === bill.journalId)
+  const entries: Array<{ accountId: string; debit?: string; credit?: string }> = journal ? journal.lines : billJournalLines(bill, db.taxRates, systemAccount(db, companyId, 'ap'))
+  // 0 recorded, 1 submitted, 2 approved; a rejected bill is back at step 0.
+  const reached = posted ? 3 : bill.status === 'submitted' ? 1 : 0
+  const steps = [
+    { text: t('Recorded'), who: userName(bill.createdBy), when: timestamp(bill.createdAt) },
+    { text: t('Submitted for approval'), who: userName(bill.submittedBy), when: '' },
+    { text: t('Approved by an Accountant or Owner'), who: userName(bill.approvedBy), when: '' },
+    { text: t('Posted to the ledger and ready to pay'), who: undefined, when: '' },
+  ]
+
   return (
     <>
       <PageHeader
         back={{ to: '/purchases/bills', label: t('Bills') }}
         title={
-          <span className="flex flex-wrap items-center gap-3">
-            {bill.number ?? t('Draft bill')} <StatusBadge status={status} />
+          <span className="flex flex-wrap items-center gap-2">
+            {vendor.name} <span className="font-mono text-sm font-normal text-muted">{bill.vendorRef || bill.number}</span> <StatusBadge status={status} />
           </span>
         }
         subtitle={
           <>
-            <Link to={`/purchases/vendors/${vendor.id}`} className="hover:text-brand hover:underline">
-              {vendor.name}
+            {bill.number && <span>{bill.number} · </span>}
+            <Link to={`/purchases/vendors/${vendor.id}`} className="text-brand hover:underline">
+              {t('Vendor details')}
             </Link>
-            {bill.vendorRef && <span> · {t("Vendor's number")} {bill.vendorRef}</span>}
           </>
         }
         actions={
@@ -224,9 +249,158 @@ export function BillDetail() {
                 </Button>
               </>
             )}
-            {bill.status === 'submitted' && can('bills.approve') && (
-              <>
-                <Button onClick={() => setDialog('reject')}>{t('Reject')}</Button>
+            {posted && can('documents.void') && (
+              <Button variant="danger" onClick={() => setVoiding(true)}>
+                {t('Void')}
+              </Button>
+            )}
+            {open && can('payments.create') && (
+              <LinkButton to={`/purchases/payments/new?vendor=${vendor.id}&bill=${bill.id}`} variant="primary">
+                {t('Pay vendor')}
+              </LinkButton>
+            )}
+          </>
+        }
+      />
+      <ErrorNotice error={action.error} className="mb-3" />
+      {bill.status === 'draft' && bill.rejectionComment && (
+        <Notice tone="warn" className="mb-3" title={t('Returned by the approver')}>
+          {bill.rejectionComment}
+        </Notice>
+      )}
+      {bill.status === 'submitted' && !can('bills.approve') && (
+        <Notice tone="info" className="mb-3">
+          {t('Waiting for an Accountant or Owner to approve. It does not affect the books yet.')}
+        </Notice>
+      )}
+      {bill.status === 'void' && (
+        <Notice tone="info" className="mb-3" title={t('Voided')}>
+          {t('Reason: {reason}. The original journal and its reversal both stay in the books.', { reason: bill.voidReason ?? '' })}
+        </Notice>
+      )}
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+        <section aria-label={t('Vendor document')} className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
+          <div className="flex min-h-80 items-center justify-center bg-[#2a3443] p-4">
+            {preview?.mimeType.startsWith('image/') ? (
+              <img src={preview.dataUrl} alt={preview.fileName} className="max-h-[70vh] max-w-full rounded-sm bg-white" />
+            ) : preview?.mimeType === 'application/pdf' ? (
+              <iframe src={preview.dataUrl} title={preview.fileName} className="h-[70vh] w-full rounded-sm bg-white" />
+            ) : (
+              <p className="max-w-xs text-center text-[#d6dee8]">{t('The vendor document appears here once it is attached.')}</p>
+            )}
+          </div>
+          <div className="p-4">
+            <Attachments entityType="bill" entityId={bill.id} canEdit={can('documents.create') && bill.status !== 'void'} />
+          </div>
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-3">
+          {bill.status !== 'void' && (
+            <Panel title={t('Approval flow')}>
+              <ol className="flex flex-col gap-2">
+                {steps.map((s, i) => {
+                  const done = i <= reached
+                  const next = i === reached + 1
+                  return (
+                    <li key={s.text} aria-current={next ? 'step' : undefined} className="flex items-center gap-2 text-xs">
+                      <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold', done ? 'border-ok bg-ok text-white' : next ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
+                        {done ? '✓' : i + 1}
+                      </span>
+                      <span className={done || next ? '' : 'text-muted'}>
+                        <strong>{s.text}</strong>
+                        {done && s.who && ` · ${s.who}`} {done && s.when && <span className="num text-muted">{s.when}</span>}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ol>
+            </Panel>
+          )}
+
+          <Panel bodyClass="p-0">
+            <dl className="grid grid-cols-3 gap-px border-b border-line bg-line">
+              <div className="bg-surface px-3 py-2">
+                <dt className="text-[11px] text-muted">{t('Bill date')}</dt>
+                <dd className="num font-medium">{date(bill.issueDate)}</dd>
+              </div>
+              <div className="bg-surface px-3 py-2">
+                <dt className="text-[11px] text-muted">{t('Due date')}</dt>
+                <dd className={cx('num font-medium', status === 'overdue' && 'text-danger')}>{date(bill.dueDate)}</dd>
+              </div>
+              <div className="bg-surface px-3 py-2">
+                <dt className="text-[11px] text-muted">{t('Total')}</dt>
+                <dd className="num text-[15px] font-bold">{money(bill.total)}</dd>
+              </div>
+            </dl>
+            <InvoiceLinesTable invoice={bill} />
+            <div className="flex flex-wrap justify-between gap-4 p-4">
+              <p className="max-w-xs text-xs text-muted">{bill.notes}</p>
+              <Totals subtotal={bill.subtotal} tax={bill.taxTotal} total={bill.total} paid={posted || bill.status === 'void' ? bill.amountPaid : undefined} />
+            </div>
+          </Panel>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <Panel title={t('Checks')}>
+              <ul className="flex flex-col gap-1.5 text-xs">
+                {checks.map((c) => (
+                  <li key={c.text} className={c.ok ? 'text-ok' : 'text-warn'}>
+                    {c.ok ? '✓' : '!'} {c.text}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+            <Panel
+              title={journal ? t('Journal') : t('Journal on approval')}
+              actions={
+                journal && (
+                  <span className="flex gap-2 text-xs">
+                    <JournalRef journalId={bill.journalId} />
+                    {bill.voidJournalId && <JournalRef journalId={bill.voidJournalId} />}
+                  </span>
+                )
+              }
+            >
+              <ul className="flex flex-col gap-1 text-xs">
+                {entries.map((l, i) => {
+                  const account = db.accounts.find((a) => a.id === l.accountId)
+                  const isDebit = Number(l.debit ?? 0) > 0
+                  return (
+                    <li key={i} className={cx('flex justify-between gap-2', !isDebit && 'pl-3')}>
+                      <span>
+                        <span className="font-mono text-muted">{account?.code}</span> {account?.name}
+                      </span>
+                      <span className="num">
+                        {isDebit ? 'D' : 'K'} {money(toMoney(isDebit ? l.debit! : l.credit!))}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Panel>
+          </div>
+
+          {deciding && (
+            <Panel>
+              <Field label={t('Comment (required to reject)')}>
+                {(fid) => <Textarea id={fid} rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('For example: the price per trip does not match the contract')} />}
+              </Field>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="danger"
+                  disabled={action.pending || !comment.trim()}
+                  onClick={async () => {
+                    const ok = await action.run(async () => {
+                      await rejectBill(bill.id, comment)
+                      return true
+                    })
+                    if (ok) {
+                      setComment('')
+                      toast(t('Bill returned to draft'))
+                    }
+                  }}
+                >
+                  {t('Reject and return')}
+                </Button>
                 <Button
                   variant="primary"
                   disabled={action.pending}
@@ -240,46 +414,9 @@ export function BillDetail() {
                 >
                   {t('Approve')}
                 </Button>
-              </>
-            )}
-            {posted && can('documents.void') && (
-              <Button variant="danger" onClick={() => setDialog('void')}>
-                {t('Void')}
-              </Button>
-            )}
-            {open && can('payments.create') && (
-              <LinkButton to={`/purchases/payments/new?vendor=${vendor.id}&bill=${bill.id}`} variant="primary">
-                {t('Pay vendor')}
-              </LinkButton>
-            )}
-          </>
-        }
-      />
-      <ErrorNotice error={action.error} className="mb-4" />
-      {bill.status === 'draft' && bill.rejectionComment && (
-        <Notice tone="warn" className="mb-4" title={t('Returned by the approver')}>
-          {bill.rejectionComment}
-        </Notice>
-      )}
-      {bill.status === 'submitted' && !can('bills.approve') && (
-        <Notice tone="info" className="mb-4">
-          {t('Waiting for an Accountant or Owner to approve. It does not affect the books yet.')}
-        </Notice>
-      )}
-      {bill.status === 'void' && (
-        <Notice tone="info" className="mb-4" title={t('Voided')}>
-          {t('Reason: {reason}. The original journal and its reversal both stay in the books.', { reason: bill.voidReason ?? '' })}
-        </Notice>
-      )}
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-4">
-          <Panel bodyClass="p-0">
-            <InvoiceLinesTable invoice={bill} />
-            <div className="flex justify-end border-t border-line p-4">
-              <Totals subtotal={bill.subtotal} tax={bill.taxTotal} total={bill.total} paid={posted || bill.status === 'void' ? bill.amountPaid : undefined} />
-            </div>
-            {bill.notes && <p className="border-t border-line px-4 py-3 text-sm text-muted">{bill.notes}</p>}
-          </Panel>
+              </div>
+            </Panel>
+          )}
           {payments.length > 0 && (
             <Panel title={t('Payments')} bodyClass="p-0">
               <div className={table.wrap}>
@@ -307,41 +444,10 @@ export function BillDetail() {
             </Panel>
           )}
         </div>
-        <div className="flex flex-col gap-4">
-          <Panel title={t('Vendor document')}>
-            <Attachments entityType="bill" entityId={bill.id} canEdit={can('documents.create') && bill.status !== 'void'} />
-          </Panel>
-          <Panel title={t('Details')}>
-            <Dl
-              items={[
-                [t('Bill date'), date(bill.issueDate)],
-                [t('Due date'), <span key="d" className={status === 'overdue' ? 'text-danger' : ''}>{date(bill.dueDate)}</span>],
-                [t('Recorded by'), userName(bill.createdBy)],
-                ...(bill.submittedBy ? ([[t('Submitted by'), userName(bill.submittedBy)]] as Array<[string, React.ReactNode]>) : []),
-                ...(bill.approvedBy ? ([[t('Approved by'), userName(bill.approvedBy)]] as Array<[string, React.ReactNode]>) : []),
-                [t('Journal'), <JournalRef key="j" journalId={bill.journalId} />],
-                ...(bill.voidJournalId ? ([[t('Void journal'), <JournalRef key="vj" journalId={bill.voidJournalId} />]] as Array<[string, React.ReactNode]>) : []),
-              ]}
-            />
-          </Panel>
-        </div>
       </div>
       <ReasonDialog
-        open={dialog === 'reject'}
-        onClose={() => setDialog(null)}
-        title={t('Reject bill')}
-        description={t('The bill returns to Draft with your comment, so whoever recorded it can fix it and submit again.')}
-        label={t('What needs to change?')}
-        confirmLabel={t('Reject and return')}
-        danger={false}
-        onConfirm={async (comment) => {
-          await rejectBill(bill.id, comment)
-          toast(t('Bill returned to draft'))
-        }}
-      />
-      <ReasonDialog
-        open={dialog === 'void'}
-        onClose={() => setDialog(null)}
+        open={voiding}
+        onClose={() => setVoiding(false)}
         title={t('Void bill {number}', { number: bill.number ?? '' })}
         description={livePayments.length > 0 ? t('This bill has {count} payments. Void those payments first; then the bill can be voided.', { count: livePayments.length }) : t('Voiding posts a reversing journal on the bill date.')}
         label={t('Reason')}
