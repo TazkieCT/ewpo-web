@@ -2,7 +2,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { scoped, useApp } from '../../app/useApp'
 import type { AuditLog } from '../../domain/types'
 import { useT } from '../../i18n'
-import { cx, EmptyState, Field, Input, PageHeader, Panel, Select, table } from '../../ui/kit'
+import { Button, cx, EmptyState, Field, Input, PageHeader, Panel, Select, table } from '../../ui/kit'
+import { b, downloadExcel } from '../reports/export'
 
 export const ENTITY_LABEL: Record<string, string> = {
   company: 'Company',
@@ -69,12 +70,14 @@ function entityLink(log: AuditLog): string | undefined {
 // FR-120 / FR-121 / UC-18: read-only, filterable by user, date and entity.
 export function AuditPage() {
   const t = useT()
-  const { db, companyId, timestamp } = useApp()
+  const { db, companyId, timestamp, can } = useApp()
   const [params, setParams] = useSearchParams()
   const userId = params.get('user') ?? ''
   const entity = params.get('entity') ?? ''
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
+  const act = params.get('action') ?? ''
+  const q = (params.get('q') ?? '').toLowerCase()
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -82,15 +85,45 @@ export function AuditPage() {
     setParams(next, { replace: true })
   }
   const all = scoped(db.auditLogs, companyId)
-  const logs = all
-    .filter((l) => (!userId || l.userId === userId) && (!entity || l.entityType === entity) && (!from || l.createdAt.slice(0, 10) >= from) && (!to || l.createdAt.slice(0, 10) <= to))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const name = (id: string) => db.users.find((u) => u.id === id)?.fullName ?? ''
+  const scopedLogs = all.filter((l) => (!userId || l.userId === userId) && (!entity || l.entityType === entity) && (!from || l.createdAt.slice(0, 10) >= from) && (!to || l.createdAt.slice(0, 10) <= to) && (!q || `${l.summary} ${name(l.userId)}`.toLowerCase().includes(q)))
+  const logs = scopedLogs.filter((l) => !act || l.action === act).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  // Tabs for the actions that actually occur.
+  const actions = ['', ...['create', 'update', 'post', 'approve', 'void', 'close'].filter((a) => all.some((l) => l.action === a))]
   const users = [...new Set(all.map((l) => l.userId))].map((id) => db.users.find((u) => u.id === id)).filter(Boolean)
   const entities = [...new Set(all.map((l) => l.entityType))]
   const shown = logs.slice(0, 500)
   return (
     <>
-      <PageHeader title={t('Audit trail')} subtitle={t('A permanent record of who did what and when. It cannot be edited or deleted.')} />
+      <PageHeader
+        title={t('Audit trail')}
+        subtitle={t('A permanent record of who did what and when. It cannot be edited or deleted.')}
+        actions={
+          can('data.export') && (
+            <Button
+              size="sm"
+              onClick={() =>
+                downloadExcel('audit-trail', t('Audit trail'), [
+                  [b(t('When')), b(t('Who')), b(t('Action')), b(t('Record')), b(t('Details'))],
+                  ...logs.map((l) => [timestamp(l.createdAt), name(l.userId), t(ACTION_LABEL[l.action] ?? l.action), t(ENTITY_LABEL[l.entityType] ?? l.entityType), l.summary]),
+                ])
+              }
+            >
+              {t('Export')}
+            </Button>
+          )
+        }
+      />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={t('Action')} className="flex flex-wrap gap-1">
+          {actions.map((a) => (
+            <button key={a} type="button" aria-pressed={act === a} onClick={() => set('action', a)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', act === a ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}>
+              {a ? t(ACTION_LABEL[a]) : t('All')} <span className="num">{scopedLogs.filter((l) => !a || l.action === a).length}</span>
+            </button>
+          ))}
+        </div>
+        <Input className="h-8 max-w-64" placeholder={t('Search details or person')} aria-label={t('Search details or person')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
+      </div>
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <Field label={t('Person')} className="w-52">
           {(id) => (

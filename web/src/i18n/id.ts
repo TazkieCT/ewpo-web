@@ -961,4 +961,5 @@ export const id: Record<string, string> = {
   'End of last fiscal year': 'Akhir tahun buku lalu',
   'No comparison': 'Tanpa pembanding',
   'Change': 'Perubahan',
+  'Search details or person': 'Cari rincian atau orang',
 }
