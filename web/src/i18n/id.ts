@@ -938,4 +938,5 @@ export const id: Record<string, string> = {
   'Approval flow': 'Alur persetujuan',
   'Comment (required to reject)': 'Komentar (wajib bila menolak)',
   'For example: the price per trip does not match the contract': 'Misalnya: harga per rit tidak sesuai kontrak',
+  'A vendor is chosen': 'Pemasok sudah dipilih',
 }
