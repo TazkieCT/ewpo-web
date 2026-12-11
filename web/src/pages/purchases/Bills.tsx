@@ -3,17 +3,27 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { approveBill, deleteBillDraft, rejectBill, submitBill, voidBill } from '../../api/invoices'
 import { scoped, useApp } from '../../app/useApp'
-import { balanceDue, daysOverdue, displayStatus } from '../../domain/documents'
+import { balanceDue, daysOverdue, displayStatus, isOverdue } from '../../domain/documents'
 import { useT } from '../../i18n'
-import { Button, cx, Dl, EmptyState, ErrorNotice, Input, LinkButton, MoneyText, Notice, PageHeader, Panel, ReasonDialog, Select, StatusBadge, table, useAction } from '../../ui/kit'
+import { Button, cx, Dl, EmptyState, ErrorNotice, Input, LinkButton, MoneyText, Notice, PageHeader, Panel, ReasonDialog, StatusBadge, table, useAction } from '../../ui/kit'
 import { useToast } from '../../ui/toast'
 import { Attachments, JournalRef } from '../../ui/widgets'
 import { Totals } from '../shared/DocLines'
 import { InvoiceLinesTable, matchesFilter } from '../sales/Invoices'
 
+const BILL_VIEWS = [
+  { key: '', label: 'All' },
+  { key: 'draft', label: 'Draft' },
+  { key: 'submitted', label: 'Awaiting approval' },
+  { key: 'open', label: 'Unpaid' },
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'paid', label: 'Settled' },
+  { key: 'void', label: 'Voided' },
+]
+
 export function BillList() {
   const t = useT()
-  const { db, companyId, today, can, date } = useApp()
+  const { db, companyId, today, can, date, money } = useApp()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') ?? ''
   const q = (params.get('q') ?? '').toLowerCase()
@@ -23,6 +33,9 @@ export function BillList() {
     .filter((b) => !q || (b.number ?? '').toLowerCase().includes(q) || b.vendorRef.toLowerCase().includes(q) || vendor(b.contactId).toLowerCase().includes(q))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const outstanding = bills.filter((b) => ['approved', 'partially_paid'].includes(b.status)).reduce((acc, b) => acc.plus(balanceDue(b)), new Decimal(0))
+  const all = scoped(db.bills, companyId)
+  const sumOpen = (list: typeof all) => money(list.filter((b) => ['approved', 'partially_paid'].includes(b.status)).reduce((acc, b) => acc.plus(balanceDue(b)), new Decimal(0)))
+  const waiting = all.filter((b) => b.status === 'submitted')
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -46,19 +59,29 @@ export function BillList() {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Input className="max-w-xs" placeholder={t('Search number or vendor')} aria-label={t('Search number or vendor')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
-        <Select className="w-48" aria-label={t('Status')} value={status} onChange={(e) => set('status', e.target.value)}>
-          <option value="">{t('All statuses')}</option>
-          <option value="draft">{t('Draft')}</option>
-          <option value="submitted">{t('Awaiting approval')}</option>
-          <option value="open">{t('Unpaid')}</option>
-          <option value="overdue">{t('Overdue')}</option>
-          <option value="paid">{t('Paid')}</option>
-          <option value="void">{t('Void')}</option>
-        </Select>
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        {[
+          { label: t('Accounts payable'), value: sumOpen(all) },
+          { label: t('Overdue'), value: sumOpen(all.filter((b) => isOverdue(b, today))) },
+          { label: t('Awaiting approval'), value: String(waiting.length) },
+        ].map((x) => (
+          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <p className="text-xs text-muted">{x.label}</p>
+            <p className="num text-lg font-semibold">{x.value}</p>
+          </div>
+        ))}
       </div>
       <Panel bodyClass="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div role="group" aria-label={t('Status')} className="flex flex-wrap gap-1">
+            {BILL_VIEWS.map((v) => (
+              <button key={v.key} type="button" aria-pressed={status === v.key} onClick={() => set('status', v.key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === v.key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                {t(v.label)} <span className="num">{all.filter((b) => matchesFilter(b, v.key, today)).length}</span>
+              </button>
+            ))}
+          </div>
+          <Input className="h-8 max-w-56" placeholder={t('Search number or vendor')} aria-label={t('Search number or vendor')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
+        </div>
         {bills.length === 0 ? (
           <EmptyState
             title={filtered ? t('No bills match these filters.') : t('No bills yet.')}
