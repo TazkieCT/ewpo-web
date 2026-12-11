@@ -969,4 +969,5 @@ export const id: Record<string, string> = {
   'Example for a price of {price}: tax base {base}, VAT {vat}': 'Contoh harga {price}: DPP {base}, PPN {vat}',
   'Step {step} of {total}': 'Langkah {step} dari {total}',
   '{pct}% of revenue': '{pct}% dari pendapatan',
+  'Entries: {n}': 'Entri: {n}',
 }

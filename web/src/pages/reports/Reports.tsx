@@ -651,8 +651,20 @@ export function GeneralLedgerReport() {
     <ReportFrame
       title={gl ? `${t('General ledger')}: ${gl.account.code} ${gl.account.name}` : t('General ledger')}
       period={period}
+      check={
+        gl && (
+          <SummaryCards
+            items={[
+              { label: t('Opening balance'), value: gl.opening },
+              { label: t('Debit'), value: gl.totalDebit },
+              { label: t('Credit'), value: gl.totalCredit },
+              { label: t('Closing balance'), value: gl.closing, note: t('Entries: {n}', { n: String(gl.entries.length) }) },
+            ]}
+          />
+        )
+      }
       filters={
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="mb-3 flex flex-wrap items-end gap-3">
           <Field label={t('Account')} className="w-80">
             {(id) => <AccountSelect id={id} value={accountId} onChange={(v) => r.set({ account: v })} includeInactiveId={accountId} />}
           </Field>
