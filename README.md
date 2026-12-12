@@ -14,6 +14,7 @@ Ewpo is a web-based accounting and bookkeeping application for companies. The pr
 | 6 | [System Architecture](docs/06-system-architecture.md) | Context, components, deployment, security |
 | 7 | [NFRs and Roadmap](docs/07-nfr-and-roadmap.md) | Non-functional requirements, phases, risks |
 | 8 | [Glossary](docs/08-glossary.md) | Accounting and product terms |
+| 9 | [Functional Requirements Document](docs/09-frd.md) | Behavior, validation, errors, and traceability per function |
 
 The reference PDFs behind version 0.3 are also in [`docs/`](docs); section 1 of the PRD lists them.
 
