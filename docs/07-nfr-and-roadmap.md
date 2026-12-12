@@ -31,9 +31,10 @@
 | NFR-023 | Cross-company data access is impossible, and covered by automated tests. |
 | NFR-024 | Sensitive data is encrypted at rest. |
 | NFR-025 | Login attempts are rate limited, and lockout or a delay applies after repeated failures. |
-| NFR-026 | The audit log is append-only and kept for at least 5 years. |
+| NFR-026 | The audit log is append-only and kept for at least 10 years. |
 | NFR-027 | Personal data handling follows Indonesian data protection law. |
 | NFR-028 | The application passes an OWASP Top 10 review before launch. |
+| NFR-029 | Transactions, attachments, and their backups needed as records are retained for at least 10 years and hosted in Indonesia. The 30-day period in NFR-011 covers operational backups only. |
 
 ### 1.4 Accuracy and Data Integrity
 
@@ -43,6 +44,7 @@
 | NFR-031 | The trial balance always balances, verified by automated checks. |
 | NFR-032 | Posted data is immutable. |
 | NFR-033 | Imports are validated and show a preview with errors before committing. |
+| NFR-034 | Attachment integrity is verifiable through stored SHA-256 hashes. |
 
 ### 1.5 Usability and Accessibility
 
@@ -97,6 +99,7 @@ gantt
     section Phase 2: Growth
     Tax (VAT, Coretax export), multi-currency :   p2a, 2027-06-01, 35d
     Bank import and reconciliation  :         p2b, 2027-07-06, 28d
+    Fixed assets, fiscal reconciliation, deferred tax :p2e, after p2a, 35d
     Inventory and PO                :         p2c, 2027-08-03, 35d
     OCR, payment links, notifications :       p2d, 2027-09-07, 28d
 
@@ -119,6 +122,8 @@ Dates are indicative and will be revised after the team and stack are confirmed.
 
 ### Phase 2
 - Tax module reviewed with a tax advisor, and the Coretax export checked against the current tax authority specification.
+- Fiscal reconciliation and deferred tax checked by an accountant on a sample company.
+- Hard lock and 10-year retention verified.
 - Bank import, OCR, and payment links available, since competitors already offer them.
 - Bank reconciliation reduces reconciliation time by 50% in beta feedback.
 
@@ -130,7 +135,7 @@ Dates are indicative and will be revised after the team and stack are confirmed.
 
 | Level | Focus |
 |-------|-------|
-| Unit | Ledger validation, tax calculation, rounding, status transitions |
+| Unit | Ledger validation, tax calculation, dual depreciation, deferred tax, rounding, status transitions |
 | Integration | API endpoints with a real database, tenant isolation |
 | End to end | Onboarding, order-to-cash, procure-to-pay, month-end close |
 | Property based | Random journals always balance; reversal restores the original balances |

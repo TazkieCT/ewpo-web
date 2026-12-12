@@ -6,9 +6,11 @@ This is a logical model. Exact column types depend on the chosen database (Postg
 
 - Every business table has `company_id` for tenant isolation (BR-09).
 - Primary keys are UUIDs.
-- Money columns use `NUMERIC(19,4)`. Never floating point (BR-08).
+- Money columns use `NUMERIC(19,4)`. Never `FLOAT` or `DOUBLE` (BR-08). The database design reference allows `DECIMAL(19,2)` or `NUMERIC`; four decimals are kept for rates and foreign currency.
 - Standard columns: `created_at`, `created_by`, `updated_at`, `updated_by`.
 - Posted records are never updated in place. Corrections use reversal (BR-02).
+- Records are retained for at least 10 years and are not hard deleted within that time (BR-10).
+- The reference design names tables `company_profiles`, `chart_of_accounts`, `fiscal_periods`, `journal_headers`, `journal_lines`, and `fixed_assets`. They map to COMPANY, ACCOUNT, PERIOD, JOURNAL, JOURNAL_LINE, and FIXED_ASSET here.
 
 ## 2. Core ERD: Tenancy, Users, Accounting
 
@@ -35,6 +37,8 @@ erDiagram
         string base_currency
         date fiscal_year_start
         string locale
+        string accounting_standard
+        boolean is_pkp
     }
     USER {
         uuid id PK
@@ -59,6 +63,10 @@ erDiagram
         uuid parent_id FK
         boolean is_system
         boolean is_active
+        string valuation_method
+        string fiscal_status
+        string tax_object_code
+        string report_line
     }
     FISCAL_YEAR {
         uuid id PK
@@ -75,6 +83,8 @@ erDiagram
         date start_date
         date end_date
         string status
+        uuid locked_by FK
+        timestamp locked_at
     }
     JOURNAL {
         uuid id PK
@@ -105,6 +115,7 @@ erDiagram
         uuid entity_id
         json before_data
         json after_data
+        string ip_address
         timestamp created_at
     }
     ATTACHMENT {
@@ -114,6 +125,8 @@ erDiagram
         uuid entity_id
         string file_name
         string storage_key
+        string sha256
+        json tags
     }
 ```
 
@@ -261,7 +274,57 @@ erDiagram
     }
 ```
 
-## 5. Key Constraints and Indexes
+## 5. Fixed Assets and Fiscal ERD (Phase 2)
+
+```mermaid
+erDiagram
+    COMPANY ||--o{ FIXED_ASSET : owns
+    FIXED_ASSET ||--o{ DEPRECIATION_ENTRY : depreciates
+    PERIOD ||--o{ DEPRECIATION_ENTRY : covers
+    JOURNAL |o--o{ DEPRECIATION_ENTRY : posts
+    ATTACHMENT ||--o{ DOCUMENT_ACCESS_LOG : "accessed in"
+
+    FIXED_ASSET {
+        uuid id PK
+        uuid company_id FK
+        string name
+        date acquired_on
+        numeric acquisition_cost
+        int commercial_life_months
+        numeric fair_value
+        string tax_asset_group
+        string tax_method
+    }
+    DEPRECIATION_ENTRY {
+        uuid id PK
+        uuid asset_id FK
+        uuid period_id FK
+        numeric commercial_amount
+        numeric fiscal_amount
+        uuid journal_id FK
+    }
+    DOCUMENT_ACCESS_LOG {
+        uuid id PK
+        uuid attachment_id FK
+        uuid user_id FK
+        string action
+        timestamp created_at
+    }
+```
+
+| Field | Values |
+|-------|--------|
+| `accounting_standard` | `PSAK`, `SAK_EP`, `SAK_EMKM` |
+| `valuation_method` | `HISTORICAL_COST`, `FAIR_VALUE` |
+| `fiscal_status` | `DEDUCTIBLE`, `NONDEDUCTIBLE_PERM`, `TEMP_DIFF`, `NON_TAXABLE` |
+| Period `status` | `OPEN`, `SOFT_LOCKED`, `HARD_LOCKED` |
+| `tax_asset_group` | `KEL_1` (4 years), `KEL_2` (8), `KEL_3` (16), `KEL_4` (20), `BANGUNAN` |
+| `tax_method` | `STRAIGHT_LINE`, `DOUBLE_DECLINING` |
+| Journal `source_type` | includes `SALES`, `PURCHASE`, `ASSET_DEPR`, `MANUAL` |
+
+`NON_TAXABLE` covers non-taxable and final-taxed income, which the reference guide treats as negative corrections. `SOFT_LOCKED` is the Closed state of the MVP. `fair_value` applies only to PSAK companies.
+
+## 6. Key Constraints and Indexes
 
 | Rule | Implementation |
 |------|----------------|
@@ -271,9 +334,10 @@ erDiagram
 | One company per row | `company_id` NOT NULL, row-level security policy per tenant |
 | Fast ledger queries | Index on `(company_id, account_id, entry_date)` for journal lines |
 | Fast aging reports | Index on `(company_id, status, due_date)` for invoices and bills |
-| Immutable posted data | Revoke UPDATE on posted journal lines, or enforce through a trigger |
+| Immutable posted data | Revoke UPDATE and DELETE on posted journals and lines, or enforce through a trigger; no API endpoint for either |
+| Locked periods | Trigger rejects journals dated in a locked period and any reopening of a hard-locked period |
 
-## 6. Account Types and Normal Balances
+## 7. Account Types and Normal Balances
 
 | Type | Normal balance | Appears on |
 |------|----------------|-----------|
@@ -283,7 +347,7 @@ erDiagram
 | Revenue | Credit | Profit and loss |
 | Expense | Debit | Profit and loss |
 
-## 7. Suggested Default Chart of Accounts (excerpt)
+## 8. Suggested Default Chart of Accounts (excerpt)
 
 | Code | Name | Type |
 |------|------|------|

@@ -15,13 +15,15 @@ Ewpo is a web-based accounting and bookkeeping application for companies. The pr
 | 7 | [NFRs and Roadmap](docs/07-nfr-and-roadmap.md) | Non-functional requirements, phases, risks |
 | 8 | [Glossary](docs/08-glossary.md) | Accounting and product terms |
 
+The reference PDFs behind version 0.3 are also in [`docs/`](docs); section 1 of the PRD lists them.
+
 ## How to read the diagrams
 
 All diagrams are written in [Mermaid](https://mermaid.js.org/). GitHub renders them inline. In VS Code, install a Mermaid preview extension.
 
 ## Status
 
-Draft v0.1. Open questions are listed in section 14 of the PRD.
+Draft v0.3. Open questions are listed in section 14 of the PRD.
 
 ## Conventions
 

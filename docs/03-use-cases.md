@@ -114,6 +114,11 @@ flowchart LR
         C10(Reopen period)
         C11(Run year-end closing)
         C12(Schedule recurring journal)
+        C13(Hard lock period)
+        C14(Manage fixed assets)
+        C15(Run depreciation)
+        C16(Reconcile fiscal profit)
+        C17(Post deferred tax)
     end
 
     Acc --- C1
@@ -129,6 +134,11 @@ flowchart LR
     Owner --- C10
     C11 -.->|extend| C9
     Acc --- C12
+    Owner --- C13
+    Acc --- C14
+    Acc --- C15
+    Acc --- C16
+    C17 -.->|extend| C16
 ```
 
 ### 3.3 Sales
@@ -261,6 +271,10 @@ flowchart LR
 | UC-18 | View audit trail | Owner/Viewer | P0 |
 | UC-19 | Reconcile bank | Accountant | P1 |
 | UC-20 | Scan receipt (OCR) | Staff | P1 |
+| UC-21 | Register asset and run depreciation | Accountant | P1 |
+| UC-22 | Reconcile fiscal profit and post deferred tax | Accountant | P1 |
+| UC-23 | Hard lock period | Owner | P1 |
+| UC-24 | Search documents and view access log | Accountant/Viewer | P1 |
 
 ## 5. Use Case Specifications
 
@@ -345,8 +359,31 @@ flowchart LR
 | Preconditions | All earlier periods are closed; no draft entries remain dated in the period, or the user confirms |
 | Main flow | 1. Accountant opens Period Close. 2. System runs a checklist: unbalanced entries, draft documents, unreconciled accounts. 3. Accountant reviews warnings. 4. Accountant confirms the close. 5. System locks the period and writes an audit log entry. |
 | Alternative flows | 2a. Blocking errors found: system lists them and prevents the close. 4a. Final period of the fiscal year: system also runs year-end closing to Retained Earnings. |
-| Postconditions | Period is Closed; postings dated in it are rejected |
-| Business rules | BR-03 |
+| Postconditions | Period is Closed (soft locked); postings dated in it are rejected |
+| Business rules | BR-03, BR-11 |
+
+### UC-22: Reconcile Fiscal Profit and Post Deferred Tax
+
+| Item | Description |
+|------|-------------|
+| Actor | Accountant |
+| Goal | Move from commercial profit to fiscal profit and record deferred tax |
+| Preconditions | Accounts have a fiscal status; depreciation has run for the period |
+| Main flow | 1. Accountant opens Fiscal Reconciliation and picks a range. 2. System lists positive and negative corrections for permanent differences. 3. System lists temporary differences, including commercial against fiscal depreciation. 4. System calculates deferred tax at the configured corporate rate. 5. Accountant reviews and posts the journal. |
+| Alternative flows | 2a. Accounts without a fiscal status: system lists them and asks for the status first. 5a. Period is locked: system rejects the posting. |
+| Postconditions | Reconciliation is saved; deferred tax asset or liability is posted |
+| Business rules | BR-01, BR-03 |
+
+### UC-23: Hard Lock Period
+
+| Item | Description |
+|------|-------------|
+| Actor | Owner |
+| Goal | Make an audited or tax-reported period permanent |
+| Preconditions | Period is Closed |
+| Main flow | 1. Owner selects the period and chooses Hard Lock. 2. System warns that this cannot be undone. 3. Owner confirms. 4. System locks the period and records the user and time. |
+| Postconditions | Period can never be reopened |
+| Business rules | BR-11 |
 
 ### UC-17: View Financial Reports
 

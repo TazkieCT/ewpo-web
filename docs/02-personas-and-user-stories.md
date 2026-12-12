@@ -41,6 +41,9 @@ Legend: **F** full, **C** create/edit own drafts, **R** read only, **-** no acce
 | Record payments | F | F | C | R |
 | Cash and bank | F | F | C | R |
 | Close/reopen period | F | Close only | - | - |
+| Hard lock period (proposed) | F | - | - | - |
+| Fixed assets | F | F | R | R |
+| Fiscal reconciliation and deferred tax | F | F | - | R |
 | Reports | F | F | R (limited) | R |
 | Audit trail | F | R | - | R |
 | Export data | F | F | - | R |
@@ -139,6 +142,14 @@ Priority and acceptance criteria apply to the MVP unless marked otherwise.
 | US-060 | As an accountant, I want VAT applied on invoices and bills so that tax is recorded correctly. | P1 |
 | US-061 | As an accountant, I want withholding tax on vendor payments so that obligations are tracked. | P1 |
 | US-062 | As an accountant, I want a tax summary and a Coretax-compatible export so that I can prepare filings. | P1 |
+| US-063 | As an accountant, I want each account to carry a fiscal status so that fiscal corrections are collected automatically. | P1 |
+| US-064 | As an accountant, I want a fiscal reconciliation and deferred tax calculation so that I can prepare the annual corporate tax return. | P1 |
+| US-065 | As an accountant, I want one asset to carry commercial and fiscal depreciation so that I do not keep a second spreadsheet. | P1 |
+| US-066 | As an owner, I want to choose PSAK, SAK EP, or SAK EMKM so that reports follow the right standard. | P1 |
+
+**Acceptance criteria, US-064:**
+- Fiscal profit equals commercial profit plus positive corrections minus negative corrections, and each correction drills down to its account.
+- The deferred tax journal is shown for review before it is posted.
 
 ### Epic H: Audit and Data
 
@@ -149,3 +160,6 @@ Priority and acceptance criteria apply to the MVP unless marked otherwise.
 | US-072 | As a staff member, I want to upload a receipt and get a draft entry so that I save typing. | P1 |
 | US-073 | As an owner, I want to export all company data so that I own my data. | P1 |
 | US-074 | As a developer, I want a public API so that I can integrate Ewpo with other systems. | P2 |
+| US-075 | As an auditor, I want to see who opened or downloaded a document so that access to evidence is traceable. | P1 |
+| US-076 | As a staff member, I want to find a document by account, tax year, contact, or number so that I can answer audit requests quickly. | P1 |
+| US-077 | As an owner, I want to sign documents and apply e-Meterai from my phone so that documents are finalized faster. | P2 |

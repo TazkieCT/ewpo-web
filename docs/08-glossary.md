@@ -38,6 +38,31 @@
 | Reversal | Jurnal Balik | A journal that cancels another by swapping its debits and credits. |
 | Void | Batalkan | Cancel a document, with a reversing entry, and keep its history. |
 | COGS | HPP | Cost of goods sold. |
+| Historical cost | Biaya perolehan | Measuring an asset at what was paid for it. |
+| Fair value | Nilai wajar | Measuring an asset at its current market-based value. |
+| Impairment | Penurunan nilai | Writing an asset down when it can no longer recover its carrying amount. |
+| Commercial profit | Laba komersial | Profit under the accounting standard (SAK). |
+| Fiscal profit | Laba fiskal | Profit under tax law, the basis for corporate income tax. |
+| Fiscal reconciliation | Rekonsiliasi fiskal | Adjusting commercial profit to fiscal profit. |
+| Permanent difference | Beda tetap | An item that accounting recognizes but tax never does, or the reverse. |
+| Temporary difference | Beda waktu | A difference in timing that reverses later. |
+| Deferred tax | Pajak tangguhan | Tax asset or liability arising from temporary differences. |
+| Period lock | Kunci periode | Soft lock can be reopened by the Owner; hard lock is final. |
+
+## Standards and Regulations
+
+| Term | Meaning |
+|------|---------|
+| SAK | Indonesian financial accounting standards. |
+| PSAK | Full standards aligned with IFRS, for publicly accountable entities. |
+| SAK EP | Standard for private entities, effective 1 January 2025, replacing SAK ETAP. |
+| SAK EMKM | Standard for micro, small, and medium entities. |
+| PSAK 212 | Income taxes, including deferred tax (SAK EP covers this in chapter 29). |
+| CaLK | Notes to the financial statements (Catatan atas Laporan Keuangan). |
+| UU KUP | General tax provisions and procedures law. |
+| UU HPP | Tax regulation harmonization law. |
+| UU ITE / UU PDP | Electronic information law / personal data protection law. |
+| RUPS | General meeting of shareholders. |
 
 ## Indonesian Tax Terms
 
@@ -49,11 +74,17 @@
 | DPP nilai lain | Alternative tax base. For general goods and services it is 11/12 of the selling price, entered on Coretax with transaction code 04. |
 | PPh 21 | Income tax on employee and individual income. |
 | PPh 23 | Withholding tax on certain services, dividends, and royalties. |
+| PPh 26 | Withholding tax on Indonesian-source income paid to foreign taxpayers. |
 | PPh 4(2) | Final income tax on certain income types, such as rent. |
 | e-Faktur | The electronic tax invoice system operated by the tax authority. Now being replaced by Coretax. |
 | Coretax | The tax authority's current administration system, where tax invoices are created or uploaded by XML. |
 | PJAP | Official tax application service provider appointed by the tax authority, used by accounting software to integrate tax invoicing. |
 | Faktur Pajak | Tax invoice. |
+| e-Bupot | Electronic withholding tax slip. |
+| PKP | VAT-registered business (Pengusaha Kena Pajak). |
+| e-Meterai | Electronic stamp duty. |
+| BPHTB | Duty on acquisition of land and building rights (notary and PPAT context). |
+| PNBP | Non-tax state revenue (notary and PPAT context). |
 
 ## Product Terms
 
@@ -70,5 +101,8 @@
 | Source document | The invoice, bill, or payment that generated a journal. |
 | Drill-down | Clicking a report figure to see the entries behind it. |
 | Audit trail | A permanent log of who did what and when. |
+| OCR | Reading text from a photo or scan. |
+| EDMS | Electronic document management system. |
+| TTE | Electronic signature (Tanda Tangan Elektronik). |
 | Tenant isolation | Guarantee that one company can never see another company's data. |
 | MVP | Minimum viable product, the first release scope (P0). |

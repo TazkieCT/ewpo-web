@@ -3,9 +3,21 @@
 | Field | Value |
 |-------|-------|
 | Product | Ewpo, a web-based accounting and bookkeeping application |
-| Version | 0.2 (Draft, updated after competitor and tax research) |
+| Version | 0.3 (Draft, updated with the compliance, database design, and mobile archiving references) |
 | Status | In review |
 | Primary market | Indonesia |
+
+### Source documents
+
+Version 0.3 takes input from three internal reference documents in this folder. Their legal and tax statements have not been checked by a tax advisor or accountant, so confirm them before they are built.
+
+| Document | Used for |
+|----------|----------|
+| [Panduan Akuntansi, PSAK, SAK EP, Pajak, dan Hukum](Panduan_Akuntansi_PSAK_SAKEP_Pajak_Hukum_IT.pdf) | Accounting standards, fiscal reconciliation, legal basis, mandatory features |
+| [Rancangan ERD dan Flowchart](Rancangan_ERD_dan_Flowchart_Aplikasi_Akuntansi.pdf) | Table design, automatic journal flows, hard constraints |
+| [Rekomendasi Aplikasi Mobile dan Arsip](Rekomendasi_Aplikasi_Mobile_Keuangan_Notaris_dan_Arsip.pdf) | Mobile and document archive features, notary and office market notes |
+
+The items added in version 0.3 are requirements only. The current frontend does not implement them yet.
 
 ## 1. Overview
 
@@ -34,6 +46,14 @@ Research done in December 2026 from vendor sites and review sites. Prices change
 
 Sources: [Accurate vs Jurnal comparison](https://accurate.id/akuntansi/accurate-vs-jurnal/), [HashMicro software comparison](https://www.hashmicro.com/id/blog/accurate-vs-jurnal-software-akuntansi-terbaik/), [Quasa pricing note](https://quasa.io/id/media/jurnal-atau-accurate-online-biaya-cabang-dapat-membalik-paket-termurah), [Mekari community review](https://community.mekari.com/?p=2294). Kledo and Zahir details are thinner than the others and come from third-party summaries only.
 
+Other products named in the mobile and archiving reference (descriptions come from that document only and were not checked on vendor sites):
+
+| Area | Products | Capabilities noted |
+|------|----------|--------------------|
+| Invoicing | Paper.id | Digital invoices, e-Meterai, automatic collection and payment reconciliation |
+| Notary and PPAT | Easy Notaris, e-Notaris.id, Notaris App | Deed tracking, honorarium invoices, physical and digital archive tracking, client tracking links |
+| Documents and letters | MANPRO EDMS, Adobe Acrobat/Scan, E-Surat Integra | Multi-level approval, OCR, e-signature, metadata classification, letter indexing |
+
 ### 2.2 Implications for Ewpo
 
 1. **Baseline expectations are high.** Bank import with auto-matching, OCR, payment links, and tax integration are already normal in the market. They stay in Phase 2 but must not slip to Phase 3.
@@ -41,6 +61,18 @@ Sources: [Accurate vs Jurnal comparison](https://accurate.id/akuntansi/accurate-
 3. **Payment links** move from P2 to P1 (FR-069), because at least one major competitor already ships them in its standard plan.
 4. **Where Ewpo can differ:** simple language for non-accountants, a fast onboarding wizard, transparent flat pricing without per-user or per-add-on surprises, and a strict audit trail with period locking. These are positioning ideas to test with beta users, not proven advantages.
 5. **Price band:** the market spans roughly Rp150,000 to Rp900,000 per month at entry level. Pricing is still an open question (section 14).
+6. **Compliance is a design constraint.** The reporting standard (PSAK, SAK EP), the fiscal status of each account, period locking, and 10-year record retention affect the data model, so they must be designed before the ledger is built on a real backend (section 2.3).
+
+### 2.3 Regulatory Basis
+
+| Regulation | What it means for Ewpo |
+|------------|------------------------|
+| SAK (PSAK, SAK EP, SAK EMKM) | The company selects a standard. SAK EP replaced SAK ETAP from 1 January 2025 and relies mainly on historical cost. PSAK is for publicly accountable entities and needs fair value, impairment, and wider disclosures |
+| UU PPh, UU PPN, UU HPP | Commercial profit differs from fiscal profit, so the system needs fiscal reconciliation and deferred tax |
+| UU 40/2007 (Company Law), article 66 | Directors must prepare annual financial statements based on SAK |
+| UU KUP, article 28 | Bookkeeping in Latin letters, Arabic numerals, and Rupiah (unless permitted otherwise), kept in Indonesia, with source documents retained for at least 10 years |
+| UU ITE and UU PDP | Electronic documents and audit trails count as legal evidence while their integrity is preserved. Personal data must be protected |
+| OJK and stock exchange rules (PSAK users only) | Deadlines for periodic reports and mandatory audit by a public accountant |
 
 ## 3. Goals and Non-Goals
 
@@ -76,15 +108,16 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | Module | MVP (P0) | Phase 2 (P1) | Phase 3 (P2) |
 |--------|----------|--------------|--------------|
 | Auth and users | Login, roles | 2FA, multi-company | SSO |
-| Core accounting | CoA, journals, ledger, periods | Recurring journals, multi-currency | Fixed assets |
+| Core accounting | CoA, journals, ledger, periods | Recurring journals, multi-currency, standard selection, three-level period lock | PSAK fair value and impairment |
+| Fixed assets | n/a | Asset register, commercial and fiscal depreciation | Revaluation |
 | Cash and bank | Cash in/out, accounts, transfers | Statement import, reconciliation | Bank feeds |
 | Sales | Customers, invoices, payments | Quotes, credit notes, aging, payment links | Recurring invoices |
 | Purchases | Vendors, bills, payments | POs, debit notes, aging | Approval workflows |
 | Inventory | n/a | Products, stock movement | Costing methods |
-| Tax | n/a | VAT (including DPP nilai lain), withholding tax, Coretax-compatible export | Direct Coretax/tax-service-partner integration |
+| Tax | n/a | VAT (including DPP nilai lain), withholding tax, fiscal reconciliation, deferred tax, Coretax-compatible export | Direct Coretax/tax-service-partner integration |
 | Reports | P&L, balance sheet, cash flow, ledger | Comparisons, per-branch | Custom builder |
 | Dashboard | Core KPIs | Trends | Ratios, budget vs actual |
-| Extras | Audit trail, export | OCR receipts, import | API, AI assistant |
+| Extras | Audit trail, export, 10-year retention | OCR receipts, import, document search and access log | API, AI assistant, e-signature and e-Meterai, push approvals |
 
 ## 6. Functional Requirements
 
@@ -109,6 +142,8 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-012 | Enter opening balances as of a start date. | P0 |
 | FR-013 | Configure document numbering (invoice, bill, journal). | P0 |
 | FR-014 | Configure language (ID/EN), date format, number format. | P0 |
+| FR-015 | Choose the accounting standard (PSAK, SAK EP, or SAK EMKM). The choice sets the default valuation method and report layout. The design stays modular so SAK Syariah can be added. | P1 |
+| FR-016 | Record the NPWP in the 16-digit Coretax format and whether the company is a PKP. PKP status switches on the VAT features. | P1 |
 
 ### 6.3 Chart of Accounts
 
@@ -118,6 +153,8 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-021 | Accounts can be deactivated but not deleted once they have transactions. | P0 |
 | FR-022 | System accounts (Accounts Receivable, Accounts Payable, Retained Earnings) cannot be deleted. | P0 |
 | FR-023 | Import and export the chart of accounts as CSV. | P1 |
+| FR-024 | Each account carries a fiscal status (deductible, permanent difference, temporary difference, non-taxable or final-taxed income), a default tax object code, and a valuation method (historical cost or fair value). | P1 |
+| FR-025 | Each account maps to a financial statement line. | P1 |
 
 ### 6.4 General Journal and Ledger
 
@@ -137,9 +174,10 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | ID | Requirement | Priority |
 |----|-------------|----------|
 | FR-040 | Fiscal years are divided into monthly periods. | P0 |
-| FR-041 | Accountants and Owners can close a period; no new postings are allowed in a closed period. | P0 |
-| FR-042 | A closed period can be reopened by the Owner, and the action is logged. | P0 |
+| FR-041 | Accountants and Owners can close (soft lock) a period; no new postings are allowed in a closed period. | P0 |
+| FR-042 | A closed (soft-locked) period can be reopened by the Owner, and the action is logged. | P0 |
 | FR-043 | Year-end closing moves net income to Retained Earnings. | P0 |
+| FR-044 | An audited or tax-reported period can be hard locked. A hard-locked period can never be reopened. The system records who locked it and when. | P1 |
 
 ### 6.6 Cash and Bank
 
@@ -194,8 +232,11 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 |----|-------------|----------|
 | FR-090 | Configure tax rates. VAT defaults to the statutory 12% with the DPP nilai lain method (tax base of 11/12 of the price, an effective 11% for general goods and services). Luxury goods use the full tax base. All values must be editable because the rules change. | P1 |
 | FR-091 | Apply VAT on invoice and bill lines, with a tax-inclusive or tax-exclusive option, and calculate the DPP automatically, since Coretax did not calculate it automatically as of the sources reviewed. | P1 |
-| FR-092 | Withholding tax (PPh 21, 23, 4(2)) on transactions. | P1 |
-| FR-093 | Tax summary report and a tax invoice export compatible with Coretax (XML upload). The old e-Faktur Desktop format is no longer the target. | P1 |
+| FR-092 | Withholding tax (PPh 21, 23, 26, 4(2)) on transactions. | P1 |
+| FR-093 | Tax summary report, plus tax invoice (e-Faktur) and withholding slip (e-Bupot) exports compatible with Coretax (XML upload). The old e-Faktur Desktop format is no longer the target. | P1 |
+| FR-094 | Fiscal reconciliation report from commercial profit to fiscal profit, with positive and negative corrections taken from the fiscal status of accounts. | P1 |
+| FR-095 | Calculate deferred tax assets and liabilities from temporary differences (PSAK 212, SAK EP chapter 29) and propose the journal. The corporate income tax rate is configurable and defaults to 22%. | P1 |
+| FR-096 | Saving a taxed sale or purchase creates the net revenue or expense, VAT, and withholding lines in one atomic journal. | P1 |
 
 ### 6.11 Reports
 
@@ -232,6 +273,28 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-126 | Public REST API and webhooks. | P2 |
 | FR-127 | AI assistant for natural-language questions over the books. | P2 |
 
+### 6.14 Fixed Assets
+
+| ID | Requirement | Priority |
+|----|-------------|----------|
+| FR-130 | Keep a fixed asset register: acquisition cost, date, commercial useful life in months, fiscal asset group, and fiscal method. | P1 |
+| FR-131 | Calculate commercial and fiscal depreciation in parallel. Commercial depreciation posts to the general ledger; fiscal depreciation goes to a tax sub-ledger. | P1 |
+| FR-132 | Fair value revaluation and impairment for companies that use PSAK. | P2 |
+
+Fiscal asset groups: group 1 (4 years), group 2 (8 years), group 3 (16 years), group 4 (20 years), and buildings. Methods: straight line or declining balance. The building rules need confirmation by a tax advisor.
+
+### 6.15 Document Archive and Mobile Use
+
+| ID | Requirement | Priority |
+|----|-------------|----------|
+| FR-140 | Keep transactions, attachments, and audit records for at least 10 years. They cannot be permanently deleted within that time. | P0 |
+| FR-141 | Store attachments encrypted and record a SHA-256 hash for each, so later changes can be detected. | P1 |
+| FR-142 | Tag documents (account code, tax year, contact, document number) and search by these tags and by OCR text. | P1 |
+| FR-143 | Log who opened or downloaded each document. | P1 |
+| FR-144 | Scan documents with the phone camera from the mobile browser and attach them to a transaction. | P1 |
+| FR-145 | Electronic signature and e-Meterai through a licensed provider. | P2 |
+| FR-146 | Push notifications for approvals, and a status tracking link for outside parties. | P2 |
+
 ## 7. Business Rules
 
 | ID | Rule |
@@ -245,6 +308,9 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | BR-07 | Staff cannot post to closed periods, void documents, or change settings. |
 | BR-08 | Monetary values are stored as fixed-precision decimals, never floating point. |
 | BR-09 | Every transaction belongs to exactly one company. Data must never leak across companies. |
+| BR-10 | Records and source documents are retained for at least 10 years (UU KUP article 28). |
+| BR-11 | A hard-locked period is final and cannot be reopened. |
+| BR-12 | No API may delete or change the amounts of a posted journal. |
 
 ## 8. Default Journal Behavior
 
@@ -258,6 +324,19 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | Cash out (expense) | Chosen expense account | Cash/Bank |
 | Transfer | Destination account | Source account |
 | Invoice voided | Reversal of the original journal | |
+
+### 8.1 Automatic Tax Journal Example
+
+Purchase of consulting services, Rp10,000,000, from a PKP vendor, with 11% effective VAT and 2% PPh 23:
+
+| Account | Debit | Credit |
+|---------|------:|-------:|
+| Consulting Expense (deductible) | 10,000,000 | |
+| VAT Receivable (PPN Masukan) | 1,100,000 | |
+| PPh 23 Payable | | 200,000 |
+| Accounts Payable | | 10,900,000 |
+
+On the sales side, PPh 23 withheld by the customer is recorded as prepaid tax. Final tax under PPh 4(2) is not creditable.
 
 ## 9. Key User Flows
 
@@ -276,6 +355,7 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 - Reports for up to 100,000 journal lines generate in under 10 seconds.
 - Tenant isolation, encryption in transit and at rest, and a complete audit trail.
 - Daily backups with a tested restore.
+- Records retained for at least 10 years, hosted in Indonesia.
 
 ## 11. Success Metrics
 
@@ -316,3 +396,6 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 6. Which tax features are needed at launch versus later?
 7. Is an Indonesian-language UI required at launch? Proposed answer: yes. The MVP frontend already defaults to Indonesian with English available.
 8. Which tax-service partner (or direct Coretax route) will be used for tax invoice submission? Competitors rely on official partners of the tax authority.
+9. Are publicly accountable (PSAK) companies a target, or is SAK EP and SAK EMKM enough for the first releases?
+10. Should Ewpo serve notary and PPAT offices (deed numbering, minuta archive, physical file tracking, monthly reports)? This is outside the current scope until decided.
+11. Is a responsive web app with camera scanning enough, or are native mobile apps needed? Native apps remain a v1 non-goal.

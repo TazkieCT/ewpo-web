@@ -105,6 +105,42 @@ flowchart TD
     L --> M([End])
 ```
 
+From Phase 2, month-end also runs depreciation and fiscal reconciliation:
+
+```mermaid
+flowchart TD
+    A([Month-end batch]) --> B[Calculate commercial and fiscal depreciation]
+    B --> C[Post commercial depreciation to the general ledger]
+    B --> D[Record fiscal depreciation in the tax sub-ledger]
+    C --> E[Sum permanent differences into fiscal corrections]
+    D --> F[Compare commercial and fiscal amounts]
+    E --> G[Fiscal reconciliation report]
+    F --> H[Temporary difference x corporate tax rate]
+    H --> I[Post deferred tax asset or liability]
+    G --> J[Review reports]
+    I --> J
+    J --> K([Close period])
+```
+
+The deferred tax balance follows the cumulative temporary difference. Fiscal depreciation ahead of commercial gives a liability; the reverse gives an asset.
+
+### 5.1 Taxed Sale or Purchase
+
+```mermaid
+flowchart TD
+    A([Enter transaction]) --> B{Period open?}
+    B -- No --> X[Reject: period locked]
+    B -- Yes --> C[Read PKP status and tax object code]
+    C --> D[Calculate DPP, VAT and withholding tax]
+    D --> E[Build net, VAT, withholding and AR or AP lines]
+    E --> F{Debit equals credit?}
+    F -- No --> Y[Reject]
+    F -- Yes --> G[Save document and journal in one database transaction]
+    G --> H[Store attachment encrypted with SHA-256 hash]
+    H --> I[Write audit log with user and IP address]
+    I --> J([Done])
+```
+
 ## 6. Invoice Status Lifecycle
 
 ```mermaid
@@ -131,10 +167,13 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Open
-    Open --> Closed: close period
+    Open --> Closed: close period (soft lock)
     Closed --> Open: reopen (Owner only)
-    Closed --> [*]
+    Closed --> HardLocked: hard lock after audit or tax filing
+    HardLocked --> [*]
 ```
+
+Hard lock is planned for Phase 2. The MVP has Open and Closed only.
 
 ## 8. Sequence: Create and Send Invoice
 

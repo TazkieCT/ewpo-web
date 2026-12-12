@@ -77,6 +77,7 @@ flowchart TB
         Purch[Purchases]
         Cash[Cash and Bank]
         Tax[Tax]
+        Assets[Fixed Assets]
         Inv[Inventory]
         Report[Reporting]
         Audit[Audit Log]
@@ -88,6 +89,8 @@ flowchart TB
     Cash --> Ledger
     Inv --> Ledger
     Tax --> Ledger
+    Assets --> Ledger
+    Tax --> Assets
     Report --> Ledger
     Sales --> Audit
     Purch --> Audit
@@ -96,6 +99,10 @@ flowchart TB
 ```
 
 **Key design rule:** every module that affects money goes through the Ledger Engine. Only the Ledger Engine writes journals, so balance, period, and immutability rules live in one place.
+
+Accounting standards are configuration on top of the ledger (valuation defaults and report layouts), so PSAK, SAK EP, SAK EMKM, and later SAK Syariah do not need separate ledgers.
+
+Planned integrations from Phase 2 and 3: Coretax (e-Faktur and e-Bupot XML files), and licensed electronic signature and e-Meterai providers.
 
 ## 4. Recommended Technology Stack
 
@@ -128,7 +135,10 @@ flowchart TB
 | Data at rest | Database and storage encryption |
 | Input | Server-side validation, parameterized queries, output encoding |
 | Files | Type and size limits, malware scan hook, signed URLs |
-| Audit | Append-only audit log for sensitive actions |
+| Audit | Append-only audit log for sensitive actions, with user, time, and IP address; document open and download logging |
+| Document integrity | SHA-256 hash of each attachment, checked on retrieval |
+| Retention | Records and attachments kept at least 10 years; older files may then move to cold storage |
+| Data location | Production data and backups hosted in Indonesia (UU KUP article 28; confirm with legal advisor) |
 | Secrets | Environment-based secrets, never in the repository |
 | Backups | Daily, encrypted, restore tested regularly |
 | Compliance | Align with Indonesian personal data protection law (UU PDP) |
@@ -197,3 +207,5 @@ Environments: **local** (Docker Compose), **staging** (production-like with test
 | D5 | Background jobs for PDF, email, import, heavy reports | Keep the UI responsive |
 | D6 | Shared schema with row-level security | Cost-effective tenant isolation |
 | D7 | Cache computed reports with invalidation on posting | Fast dashboards without stale data |
+| D8 | Two depreciation calculations per asset, one ledger | Commercial figures go to the ledger, fiscal figures to a tax sub-ledger |
+| D9 | No delete or amount-update endpoint for posted journals | Legal evidence value of the books |
