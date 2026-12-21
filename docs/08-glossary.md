@@ -47,7 +47,7 @@
 | Permanent difference | Beda tetap | An item that accounting recognizes but tax never does, or the reverse. |
 | Temporary difference | Beda waktu | A difference in timing that reverses later. |
 | Deferred tax | Pajak tangguhan | Tax asset or liability arising from temporary differences. |
-| Period lock | Kunci periode | Soft lock can be reopened by the Owner; hard lock is final. |
+| Period lock | Kunci periode | Soft lock can be reopened by the Owner; a correction requires reopening first. Hard lock is final. |
 
 ## Standards and Regulations
 
@@ -69,16 +69,14 @@
 | Term | Meaning |
 |------|---------|
 | NPWP | Tax identification number. |
-| PPN (VAT) | Value-added tax. The statutory rate is 12%, but for general goods and services the effective burden stays at 11% through DPP nilai lain. Luxury goods are taxed at 12% of the full tax base. Confirm current rules with a tax advisor. |
-| DPP | Tax base (Dasar Pengenaan Pajak), the amount the VAT rate is applied to. |
-| DPP nilai lain | Alternative tax base. For general goods and services it is 11/12 of the selling price, entered on Coretax with transaction code 04. |
+| PPN (VAT) | Value-added tax. The reference documents give the rate as 11% or 12%; their journal example uses 11%. |
+| PPN Masukan / PPN Keluaran | Input VAT on purchases / output VAT on sales. |
 | PPh 21 | Income tax on employee and individual income. |
 | PPh 23 | Withholding tax on certain services, dividends, and royalties. |
 | PPh 26 | Withholding tax on Indonesian-source income paid to foreign taxpayers. |
 | PPh 4(2) | Final income tax on certain income types, such as rent. |
-| e-Faktur | The electronic tax invoice system operated by the tax authority. Now being replaced by Coretax. |
-| Coretax | The tax authority's current administration system, where tax invoices are created or uploaded by XML. |
-| PJAP | Official tax application service provider appointed by the tax authority, used by accounting software to integrate tax invoicing. |
+| e-Faktur | The electronic tax invoice system operated by the tax authority. |
+| Coretax | The tax authority's reporting system. Ewpo's tax export must be compatible with it. |
 | Faktur Pajak | Tax invoice. |
 | e-Bupot | Electronic withholding tax slip. |
 | PKP | VAT-registered business (Pengusaha Kena Pajak). |

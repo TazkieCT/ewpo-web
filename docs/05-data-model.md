@@ -322,7 +322,7 @@ erDiagram
 | `tax_method` | `STRAIGHT_LINE`, `DOUBLE_DECLINING` |
 | Journal `source_type` | includes `SALES`, `PURCHASE`, `ASSET_DEPR`, `MANUAL` |
 
-`NON_TAXABLE` covers non-taxable and final-taxed income, which the reference guide treats as negative corrections. `SOFT_LOCKED` is the Closed state of the MVP. `fair_value` applies only to PSAK companies.
+`NON_TAXABLE` covers non-taxable and final-taxed income, which the reference guide treats as negative corrections. `SOFT_LOCKED` is the Closed state of the MVP. Unlike the reference design, it accepts no special corrections: the period must be reopened first. `fair_value` applies only to PSAK companies.
 
 ## 6. Key Constraints and Indexes
 

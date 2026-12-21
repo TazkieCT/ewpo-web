@@ -9,7 +9,7 @@
 
 ### Source documents
 
-Version 0.3 takes input from three internal reference documents in this folder. Their legal and tax statements have not been checked by a tax advisor or accountant, so confirm them before they are built.
+Version 0.3 takes input from three internal reference documents in this folder. Their accounting, tax, and legal statements are the reference for Ewpo's requirements. No separate review by a tax advisor or accountant is planned.
 
 | Document | Used for |
 |----------|----------|
@@ -35,33 +35,26 @@ Small and mid-sized companies in Indonesia often:
 
 ### 2.1 Competitive Landscape
 
-Research done in December 2026 from vendor sites and review sites. Prices change often and most sources are written by the vendors themselves, so every number below must be re-checked on the official pricing pages before it is used in a business decision.
+Taken from the mobile and archiving reference document only.
 
-| Product | Entry price (monthly, early 2025 to 2026) | Capabilities found in research |
-|---------|------------------------------------------|--------------------------------|
-| [Jurnal by Mekari](https://www.jurnal.id/id/harga-software-akuntansi-paket-jual/) | About Rp359,000 (Essentials) | AI bank reconciliation, receipt photo/invoice upload with automatic entry (OCR), VAT and withholding tax through Mekari Klikpajak, an official tax-service partner of the tax authority, and AI-based features |
-| [Accurate Online](https://accurate.id/online/fitur/) | About Rp277,500 (Basic) | Bank statement import and auto-matching (SmartLink e-Banking, included in the plan), invoices with payment links (SmartLink e-Payment), e-Faktur integration (SmartLink Tax), the Ailita AI assistant, and extra cost per user or add-on |
-| Kledo | About Rp149,000 to Rp159,000 (Pro) | Simple income and expense recording, automatic reports, invoice management, marketplace integration for small businesses |
-| Zahir Online | About Rp899,000 (Professional) | Accounting module only, positioned as one of the pricier options |
-
-Sources: [Accurate vs Jurnal comparison](https://accurate.id/akuntansi/accurate-vs-jurnal/), [HashMicro software comparison](https://www.hashmicro.com/id/blog/accurate-vs-jurnal-software-akuntansi-terbaik/), [Quasa pricing note](https://quasa.io/id/media/jurnal-atau-accurate-online-biaya-cabang-dapat-membalik-paket-termurah), [Mekari community review](https://community.mekari.com/?p=2294). Kledo and Zahir details are thinner than the others and come from third-party summaries only.
-
-Other products named in the mobile and archiving reference (descriptions come from that document only and were not checked on vendor sites):
+| Product | Capabilities noted |
+|---------|--------------------|
+| Mekari Jurnal | Financial statement dashboard on the phone, automatic bank statement reconciliation, invoicing, receipt scanning (OCR) that turns photos into journals stored in the cloud |
+| Accurate Online | Bookkeeping structure aligned with PSAK, multiple warehouses, transaction approval from a smartphone, digital attachments and audit trail for tax and external audits |
+| Paper.id | Digital invoices, e-Meterai, automatic collection and payment reconciliation, archive of sales and purchase invoices with payment status |
+| Kledo | Simple mobile recording of daily expenses, monitoring of receivables due, more than 40 instant financial reports |
 
 | Area | Products | Capabilities noted |
 |------|----------|--------------------|
-| Invoicing | Paper.id | Digital invoices, e-Meterai, automatic collection and payment reconciliation |
 | Notary and PPAT | Easy Notaris, e-Notaris.id, Notaris App | Deed tracking, honorarium invoices, physical and digital archive tracking, client tracking links |
 | Documents and letters | MANPRO EDMS, Adobe Acrobat/Scan, E-Surat Integra | Multi-level approval, OCR, e-signature, metadata classification, letter indexing |
 
 ### 2.2 Implications for Ewpo
 
-1. **Baseline expectations are high.** Bank import with auto-matching, OCR, payment links, and tax integration are already normal in the market. They stay in Phase 2 but must not slip to Phase 3.
-2. **Tax is a purchase criterion in Indonesia**, not a bonus. Competitors integrate with official tax-service partners. The Coretax-compatible export moves from P2 to P1 (FR-093).
-3. **Payment links** move from P2 to P1 (FR-069), because at least one major competitor already ships them in its standard plan.
-4. **Where Ewpo can differ:** simple language for non-accountants, a fast onboarding wizard, transparent flat pricing without per-user or per-add-on surprises, and a strict audit trail with period locking. These are positioning ideas to test with beta users, not proven advantages.
-5. **Price band:** the market spans roughly Rp150,000 to Rp900,000 per month at entry level. Pricing is still an open question (section 14).
-6. **Compliance is a design constraint.** The reporting standard (PSAK, SAK EP), the fiscal status of each account, period locking, and 10-year record retention affect the data model, so they must be designed before the ledger is built on a real backend (section 2.3).
+1. **Baseline expectations are high.** Automatic bank reconciliation, receipt OCR, payment collection, and mobile approval already exist in the products above. They stay in Phase 2 but must not slip to Phase 3.
+2. **Tax export is a core feature.** The reference guide lists tax calculation and an export compatible with Coretax, e-Faktur, and e-Bupot among the mandatory features (FR-093).
+3. **Payment collection** with automatic payment reconciliation is P1 (FR-069).
+4. **Compliance is a design constraint.** The reporting standard (PSAK, SAK EP), the fiscal status of each account, period locking, and 10-year record retention affect the data model, so they must be designed before the ledger is built on a real backend (section 2.3).
 
 ### 2.3 Regulatory Basis
 
@@ -114,8 +107,8 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | Sales | Customers, invoices, payments | Quotes, credit notes, aging, payment links | Recurring invoices |
 | Purchases | Vendors, bills, payments | POs, debit notes, aging | Approval workflows |
 | Inventory | n/a | Products, stock movement | Costing methods |
-| Tax | n/a | VAT (including DPP nilai lain), withholding tax, fiscal reconciliation, deferred tax, Coretax-compatible export | Direct Coretax/tax-service-partner integration |
-| Reports | P&L, balance sheet, cash flow, ledger | Comparisons, per-branch | Custom builder |
+| Tax | n/a | VAT, withholding tax, fiscal reconciliation, deferred tax, Coretax/e-Faktur/e-Bupot-compatible export | n/a |
+| Reports | P&L, balance sheet, cash flow, ledger | Comparisons, per-branch | Custom builder, notes to the financial statements (CaLK) |
 | Dashboard | Core KPIs | Trends | Ratios, budget vs actual |
 | Extras | Audit trail, export, 10-year retention | OCR receipts, import, document search and access log | API, AI assistant, e-signature and e-Meterai, push approvals |
 
@@ -174,7 +167,7 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | ID | Requirement | Priority |
 |----|-------------|----------|
 | FR-040 | Fiscal years are divided into monthly periods. | P0 |
-| FR-041 | Accountants and Owners can close (soft lock) a period; no new postings are allowed in a closed period. | P0 |
+| FR-041 | Accountants and Owners can close (soft lock) a period; no new postings are allowed in a closed period, including adjusting entries. A correction requires reopening the period first. | P0 |
 | FR-042 | A closed (soft-locked) period can be reopened by the Owner, and the action is logged. | P0 |
 | FR-043 | Year-end closing moves net income to Retained Earnings. | P0 |
 | FR-044 | An audited or tax-reported period can be hard locked. A hard-locked period can never be reopened. The system records who locked it and when. | P1 |
@@ -230,10 +223,10 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| FR-090 | Configure tax rates. VAT defaults to the statutory 12% with the DPP nilai lain method (tax base of 11/12 of the price, an effective 11% for general goods and services). Luxury goods use the full tax base. All values must be editable because the rules change. | P1 |
-| FR-091 | Apply VAT on invoice and bill lines, with a tax-inclusive or tax-exclusive option, and calculate the DPP automatically, since Coretax did not calculate it automatically as of the sources reviewed. | P1 |
+| FR-090 | Configure tax rates. VAT is 11% or 12% as the reference documents state; the default is 11%, as in the journal example in section 8.1. Rates are editable. | P1 |
+| FR-091 | Apply VAT on invoice and bill lines (PPN Keluaran and PPN Masukan), with a tax-inclusive or tax-exclusive option. | P1 |
 | FR-092 | Withholding tax (PPh 21, 23, 26, 4(2)) on transactions. | P1 |
-| FR-093 | Tax summary report, plus tax invoice (e-Faktur) and withholding slip (e-Bupot) exports compatible with Coretax (XML upload). The old e-Faktur Desktop format is no longer the target. | P1 |
+| FR-093 | Tax summary report, plus a data export compatible with the tax reporting systems (Coretax, e-Faktur, e-Bupot). | P1 |
 | FR-094 | Fiscal reconciliation report from commercial profit to fiscal profit, with positive and negative corrections taken from the fiscal status of accounts. | P1 |
 | FR-095 | Calculate deferred tax assets and liabilities from temporary differences (PSAK 212, SAK EP chapter 29) and propose the journal. The corporate income tax rate is configurable and defaults to 22%. | P1 |
 | FR-096 | Saving a taxed sale or purchase creates the net revenue or expense, VAT, and withholding lines in one atomic journal. | P1 |
@@ -250,6 +243,7 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-105 | Comparative reports (period vs period). | P1 |
 | FR-106 | Reports filtered by branch, department, or project. | P1 |
 | FR-107 | Custom report builder. | P2 |
+| FR-108 | Notes to the financial statements (CaLK). The layout follows the selected standard: concise for SAK EP and SAK EMKM, with the wider disclosures that PSAK requires. | P2 |
 
 ### 6.12 Dashboard
 
@@ -281,8 +275,7 @@ Personas are detailed in [02-personas-and-user-stories.md](02-personas-and-user-
 | FR-131 | Calculate commercial and fiscal depreciation in parallel. Commercial depreciation posts to the general ledger; fiscal depreciation goes to a tax sub-ledger. | P1 |
 | FR-132 | Fair value revaluation and impairment for companies that use PSAK. | P2 |
 
-Fiscal asset groups: group 1 (4 years), group 2 (8 years), group 3 (16 years), group 4 (20 years), and buildings. Methods: straight line or declining balance. The building rules need confirmation by a tax advisor.
-
+Fiscal asset groups: group 1 (4 years), group 2 (8 years), group 3 (16 years), group 4 (20 years), and buildings. Methods: straight line or declining balance.
 ### 6.15 Document Archive and Mobile Use
 
 | ID | Requirement | Priority |
@@ -327,7 +320,7 @@ Fiscal asset groups: group 1 (4 years), group 2 (8 years), group 3 (16 years), g
 
 ### 8.1 Automatic Tax Journal Example
 
-Purchase of consulting services, Rp10,000,000, from a PKP vendor, with 11% effective VAT and 2% PPh 23:
+Purchase of consulting services, Rp10,000,000, from a PKP vendor, with 11% VAT and 2% PPh 23 (example from the database design reference):
 
 | Account | Debit | Credit |
 |---------|------:|-------:|
@@ -373,15 +366,15 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 - Users have a modern browser and internet access.
 - Companies use accrual accounting by default, with a cash-basis view as an option later.
 - IDR is the default currency, and other currencies arrive in Phase 2.
-- Tax rules follow Indonesian regulations and will be reviewed with a tax advisor before release of the tax module.
+- Tax rules follow Indonesian regulations as described in the reference documents.
 
 ## 13. Dependencies and Risks
 
 | Risk | Impact | Mitigation |
 |------|--------|-----------|
-| Accounting logic errors | High | Automated tests on journal rules, review by a qualified accountant |
-| Tax regulation changes (for example the PPN 12% and DPP nilai lain rules, and Coretax behavior) | Medium | Configurable tax rates and tax base, advisor review, check DJP release notes before each tax release |
-| Established competitors with deep feature sets and tax-partner integrations | High | Focus on simplicity, onboarding speed, and transparent pricing. Ship bank import, OCR, payment links, and Coretax export on time in Phase 2 |
+| Accounting logic errors | High | Automated tests on journal rules, checks against the reference documents |
+| Tax regulation changes | Medium | Configurable tax rates, check DJP release notes before each tax release |
+| Established competitors with deep feature sets | High | Focus on simplicity and onboarding speed. Ship bank reconciliation, OCR, and tax export on time in Phase 2 |
 | Data loss or leak | High | Backups, encryption, tenant isolation tests, security review |
 | Scope creep into ERP | Medium | Strict phase gates, MVP-first |
 | Low adoption by non-accountants | Medium | Simple UI language, templates, onboarding wizard |
@@ -391,11 +384,18 @@ Full detail is in [07-nfr-and-roadmap.md](07-nfr-and-roadmap.md). Highlights:
 1. Is the first release aimed at small businesses or mid-sized companies?
 2. Is the cash basis required in v1, or is accrual only enough?
 3. Which payment gateways (if any) should be integrated first?
-4. What is the pricing model (per company, per user, or tiered)? Competitor entry prices run from about Rp150,000 to Rp900,000 per month, and some charge per user or per add-on.
+4. What is the pricing model (per company, per user, or tiered)?
 5. Is on-premise deployment ever required?
 6. Which tax features are needed at launch versus later?
 7. Is an Indonesian-language UI required at launch? Proposed answer: yes. The MVP frontend already defaults to Indonesian with English available.
-8. Which tax-service partner (or direct Coretax route) will be used for tax invoice submission? Competitors rely on official partners of the tax authority.
+8. Is a file export for Coretax, e-Faktur, and e-Bupot enough, or is direct submission needed later?
 9. Are publicly accountable (PSAK) companies a target, or is SAK EP and SAK EMKM enough for the first releases?
-10. Should Ewpo serve notary and PPAT offices (deed numbering, minuta archive, physical file tracking, monthly reports)? This is outside the current scope until decided.
-11. Is a responsive web app with camera scanning enough, or are native mobile apps needed? Native apps remain a v1 non-goal.
+10. Is a responsive web app with camera scanning enough, or are native mobile apps needed? Native apps remain a v1 non-goal.
+
+### 14.1 Decisions
+
+| Topic | Decision |
+|-------|----------|
+| Corrections to a closed period | The period must be reopened first. A soft-locked period accepts no special corrections, unlike the database design reference |
+| Notary and PPAT offices | Deferred. Deed numbering, minuta archive, physical file tracking, and monthly notary reports are out of scope for now |
+| Expert review of tax and legal rules | The reference documents are the basis. A review step is kept only where they require one, such as the public accountant audit for PSAK users under OJK rules |

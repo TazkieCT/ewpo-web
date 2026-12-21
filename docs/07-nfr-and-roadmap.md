@@ -115,16 +115,16 @@ Dates are indicative and will be revised after the team and stack are confirmed.
 
 ### Phase 1 (MVP)
 - All P0 requirements in the PRD are implemented and tested.
-- A qualified accountant has reviewed journal rules and statements.
+- Journal rules and statements match the reference documents in this folder.
 - Zero known defects that break the balance rule.
 - Security review passed and backups verified.
 - At least 5 beta companies have used it for one full month-end close.
 
 ### Phase 2
-- Tax module reviewed with a tax advisor, and the Coretax export checked against the current tax authority specification.
-- Fiscal reconciliation and deferred tax checked by an accountant on a sample company.
+- Tax module matches the reference documents, and the Coretax export is checked against the current tax authority specification.
+- Fiscal reconciliation and deferred tax produce the results the reference documents describe on a sample company, including the automatic tax journal example in [PRD 8.1](01-prd.md#81-automatic-tax-journal-example).
 - Hard lock and 10-year retention verified.
-- Bank import, OCR, and payment links available, since competitors already offer them.
+- Bank import, OCR, and payment links available.
 - Bank reconciliation reduces reconciliation time by 50% in beta feedback.
 
 ### Phase 3
@@ -141,14 +141,14 @@ Dates are indicative and will be revised after the team and stack are confirmed.
 | Property based | Random journals always balance; reversal restores the original balances |
 | Security | Authorization matrix tests, dependency scanning, penetration test before launch |
 | Performance | Load tests on reports and posting with large datasets |
-| Acceptance | Accountant sign-off on a sample company with known expected statements |
+| Acceptance | A sample company with known expected statements, derived from the reference documents |
 
 ## 5. Risk Register
 
 | # | Risk | Likelihood | Impact | Mitigation | Owner |
 |---|------|-----------|--------|-----------|-------|
-| R1 | Accounting logic error | Medium | High | Property tests, accountant review, sample company checks | Tech lead |
-| R2 | Tax rules change | Medium | Medium | Configurable rates, advisor review each quarter | Product |
+| R1 | Accounting logic error | Medium | High | Property tests, checks against the reference documents, sample company checks | Tech lead |
+| R2 | Tax rules change | Medium | Medium | Configurable rates, check tax authority releases each quarter | Product |
 | R3 | Data breach or tenant leak | Low | High | Row-level security, tests, security review | Tech lead |
 | R4 | Scope creep | High | Medium | Phase gates and a prioritized backlog | Product |
 | R5 | Low adoption by non-accountants | Medium | High | Onboarding wizard, plain language, templates | Product and design |

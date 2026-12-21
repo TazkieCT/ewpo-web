@@ -102,7 +102,7 @@ flowchart TB
 
 Accounting standards are configuration on top of the ledger (valuation defaults and report layouts), so PSAK, SAK EP, SAK EMKM, and later SAK Syariah do not need separate ledgers.
 
-Planned integrations from Phase 2 and 3: Coretax (e-Faktur and e-Bupot XML files), and licensed electronic signature and e-Meterai providers.
+Planned integrations from Phase 2 and 3: tax data export compatible with Coretax, e-Faktur, and e-Bupot, and licensed electronic signature and e-Meterai providers.
 
 ## 4. Recommended Technology Stack
 
@@ -138,7 +138,7 @@ Planned integrations from Phase 2 and 3: Coretax (e-Faktur and e-Bupot XML files
 | Audit | Append-only audit log for sensitive actions, with user, time, and IP address; document open and download logging |
 | Document integrity | SHA-256 hash of each attachment, checked on retrieval |
 | Retention | Records and attachments kept at least 10 years; older files may then move to cold storage |
-| Data location | Production data and backups hosted in Indonesia (UU KUP article 28; confirm with legal advisor) |
+| Data location | Production data and backups hosted in Indonesia (UU KUP article 28) |
 | Secrets | Environment-based secrets, never in the repository |
 | Backups | Daily, encrypted, restore tested regularly |
 | Compliance | Align with Indonesian personal data protection law (UU PDP) |

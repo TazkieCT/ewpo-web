@@ -131,7 +131,7 @@ flowchart TD
     A([Enter transaction]) --> B{Period open?}
     B -- No --> X[Reject: period locked]
     B -- Yes --> C[Read PKP status and tax object code]
-    C --> D[Calculate DPP, VAT and withholding tax]
+    C --> D[Calculate VAT and withholding tax]
     D --> E[Build net, VAT, withholding and AR or AP lines]
     E --> F{Debit equals credit?}
     F -- No --> Y[Reject]

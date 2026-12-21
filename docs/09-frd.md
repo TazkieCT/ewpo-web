@@ -63,6 +63,7 @@ These apply to every function.
 | `VALIDATION` | A field is missing or invalid |
 | `PERIOD_NOT_FOUND` | No accounting period covers the date |
 | `PERIOD_CLOSED` | Posting into a closed period |
+| `PERIOD_HARD_LOCKED` | Posting, voiding, or reopening in a hard-locked period |
 
 ## 3. Roles
 
@@ -109,7 +110,9 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 | Field | Rule |
 |-------|------|
 | Company name | Required |
-| NPWP | Optional; 15 to 20 characters of digits and separators |
+| NPWP | Optional; 16 digits, separators allowed. Required when the company is a PKP |
+| Accounting standard | PSAK, SAK EP (default), or SAK EMKM |
+| PKP status | Yes or no; switches VAT on |
 | Address, logo | Optional |
 | Fiscal year start month | 1 to 12 |
 | Language | Indonesian or English |
@@ -122,7 +125,7 @@ The creator becomes Owner. The system creates monthly periods for the current an
 
 Order: choose a chart of accounts template, enter opening balances, invite members, done. The books are not available until onboarding is finished.
 
-- Templates: trading, services, manufacturing. Applying one also creates the cash and bank accounts and the PPN 11% rate.
+- Templates: trading, services, manufacturing. Applying one also creates the cash and bank accounts and the PPN 11% and 12% rates. Profit and loss accounts start as deductible, and every account starts at historical cost.
 - A template cannot replace a chart that already has journals (`COA_IN_USE`).
 - Opening balances create one balanced journal dated on the start date. A second one is rejected (`OPENING_EXISTS`) until the first is reversed.
 
@@ -187,10 +190,12 @@ If "save and post" fails at posting, the draft is kept. Only drafts can be edite
 | Draft journals, draft invoices, or unapproved bills dated in the period | Warning |
 | The period has not ended | Warning |
 | Bank reconciliation not checked (Phase 2) | Information |
+| Month-end depreciation not run for the period (Phase 2) | Warning |
 | Last period of the fiscal year | Information, shows net profit |
 
 - Blockers stop the close (`CLOSE_BLOCKED`); warnings need confirmation (`CLOSE_NEEDS_CONFIRM`).
 - Closing the last period of a fiscal year first posts the year-end journal that moves revenue and expense balances to Retained Earnings.
+- A closed period accepts no postings of any kind, adjusting entries included. To correct it, the Owner reopens it, the correction is posted, and the period is closed again.
 - Reopen is Owner only and needs a reason. The most recent closed period is reopened first (`LATER_CLOSED`). Reopening the last period of a year reverses the year-end journal.
 
 ## 8. Sales
@@ -250,7 +255,7 @@ At least one bill is required (`NO_ALLOCATION`). Each allocation is at most the 
 
 ### 9.3 Attachments (FR-074, FR-122) - Partial
 
-PDF, PNG, JPEG, or WebP can be attached to journals, invoices, bills, payments, and cash transactions. The prototype limit is 1 MB (`FILE_SIZE`, `FILE_TYPE`). Staff remove only files they uploaded.
+PDF, PNG, JPEG, or WebP can be attached to journals, invoices, bills, payments, and cash transactions. The prototype limit is 1 MB (`FILE_SIZE`, `FILE_TYPE`). A SHA-256 hash is recorded on upload. Files can be removed only while the record is a draft (journal, invoice, bill not yet approved); on a posted record removal is refused (`ATTACHMENT_RETAINED`). Staff remove only files they uploaded.
 
 ## 10. Cash and Bank (FR-050 to FR-052) - Built
 
@@ -301,27 +306,28 @@ Read-only list for Owner, Accountant, and Viewer. Filters: user, entity, date ra
 
 ## 13. Planned Functions
 
-Specifications for Phase 2 (P1) and Phase 3 (P2). All are **Planned**. Tax and legal rules need confirmation by a tax advisor first.
+Specifications for Phase 2 (P1) and Phase 3 (P2). Each is **Planned** unless marked otherwise. Tax and legal rules follow the reference documents listed in [PRD section 1](01-prd.md#source-documents).
 
-### 13.1 Accounting Standard and Tax Profile (FR-015, FR-016, FR-024, FR-025) - P1
+### 13.1 Accounting Standard and Tax Profile (FR-015, FR-016, FR-024, FR-025) - P1, Built in part
 
-- The Owner selects PSAK, SAK EP, or SAK EMKM. It sets the default valuation method and report layout. Changing it after posting needs a confirmation and an audit record.
-- NPWP is validated as 16 digits. PKP status enables VAT fields.
-- Each account has a fiscal status, tax object code, valuation method, and report line.
+- Built: the Owner selects PSAK, SAK EP, or SAK EMKM. Changing it after posting needs a confirmation (`STANDARD_CHANGE_NEEDS_CONFIRM`) and is recorded in the audit trail. Leaving PSAK is refused while an account uses fair value (`FAIR_VALUE_IN_USE`).
+- Built: NPWP is validated as 16 digits. PKP status enables VAT fields; VAT on a document line of a non-PKP company is refused (`NOT_PKP`).
+- Built: each account has a fiscal status (profit and loss accounts only), tax object code, and valuation method. Fair value is refused outside PSAK (`FAIR_VALUE_NOT_ALLOWED`). The report line is the account category.
+- Planned: report layouts per standard.
 
 ### 13.2 VAT and Withholding Tax (FR-090 to FR-093, FR-096) - P1
 
 | Item | Specification |
 |------|---------------|
-| VAT | Rate 12% with DPP of 11/12 of the price for general goods and services; full tax base for luxury goods. All values editable |
+| VAT | Rate 11% or 12%, default 11% as in the reference journal example. Editable. PKP status enables VAT fields |
 | Price mode | Tax inclusive or exclusive per document |
 | Withholding | PPh 21, 23, 26, 4(2) selected by tax object code |
 | Posting | Net amount, VAT, and withholding lines in one journal. Example in [PRD 8.1](01-prd.md#81-automatic-tax-journal-example) |
-| Export | Coretax XML for e-Faktur and e-Bupot; records missing required data are listed before export |
+| Export | Data export compatible with Coretax, e-Faktur, and e-Bupot; records missing required data are listed before export |
 
-### 13.3 Period Hard Lock (FR-044, BR-11) - P1
+### 13.3 Period Hard Lock (FR-044, BR-11) - P1, Built
 
-Owner only, on a closed period, with a warning that it cannot be undone. A hard-locked period rejects postings, voids, and reopening. User and time are recorded.
+Owner only, on a closed period, oldest first (`NOT_CLOSED`, `EARLIER_NOT_LOCKED`), with a warning that it cannot be undone. A hard-locked period rejects postings, voids, and reopening (`PERIOD_HARD_LOCKED`). The check runs when a transaction is saved, before anything else is written. User and time are recorded.
 
 ### 13.4 Fixed Assets (FR-130 to FR-132) - P1, fair value P2
 
@@ -343,8 +349,8 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 
 | Function | Specification | Priority |
 |----------|---------------|----------|
-| Retention | Records and attachments are kept at least 10 years; removal of an attachment on a posted record is refused or keeps the file as superseded | P0 |
-| Integrity | Attachments encrypted; SHA-256 recorded on upload and checked on download | P1 |
+| Retention | Records and attachments are kept at least 10 years; removal of an attachment on a posted record is refused. Built | P0 |
+| Integrity | Attachments encrypted; SHA-256 recorded on upload and checked on download. The hash is built; encryption needs the backend | P1 |
 | Search | By account code, tax year, contact, document number, and OCR text | P1 |
 | Access log | Every open and download records user and time | P1 |
 | Camera scan | From the mobile browser, attached to a transaction | P1 |
@@ -362,27 +368,23 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 | FR-075, FR-076 | Purchase orders and debit notes; payable aging and alerts | P1 |
 | FR-080 to FR-082 | Products, stock, warehouses | P1 |
 | FR-105, FR-106, FR-112, FR-124 | Comparisons, branch or project filters, trend charts, receipt OCR | P1 |
-| FR-068, FR-077, FR-083, FR-107, FR-113, FR-126, FR-127 | Recurring invoices, multi-step approval, costing methods, report builder, ratios and budgets, public API, AI assistant | P2 |
+| FR-068, FR-077, FR-083, FR-107, FR-108, FR-113, FR-126, FR-127 | Recurring invoices, multi-step approval, costing methods, report builder, notes to the financial statements (CaLK), ratios and budgets, public API, AI assistant | P2 |
 
 ## 14. Gaps Between the Prototype and the Requirements
 
 | # | Gap | Requirement |
 |---|-----|-------------|
 | 1 | No backend: data is in the browser, so tenant isolation, encryption, password hashing, and email delivery are simulated | NFR-021 to NFR-024 |
-| 2 | Attachments can be removed, including from posted records. This breaks 10-year retention, which is a P0 requirement | FR-140, BR-10 |
-| 3 | The default VAT rate is 11% on the full price, not 12% with DPP nilai lain | FR-090 |
-| 4 | NPWP accepts 15 to 20 characters; the target is 16 digits | FR-016 |
-| 5 | Periods are only open or closed; there is no hard lock | FR-044 |
-| 6 | Audit records have no IP address | [05](05-data-model.md) |
-| 7 | PDF output relies on the browser print function | FR-063, FR-104 |
+| 2 | Audit records have no IP address, because the browser cannot see it | [05](05-data-model.md) |
+| 3 | PDF output relies on the browser print function | FR-063, FR-104 |
 
 ## 15. Traceability
 
 | Section | PRD requirements | Use cases | User stories |
 |---------|------------------|-----------|--------------|
 | 4 Authentication and users | FR-001 to FR-005 | UC-01 to UC-03 | US-001, US-004, US-005 |
-| 5 Company setup | FR-010 to FR-014 | UC-01, UC-04, UC-05 | US-001 to US-003 |
-| 6 Chart of accounts | FR-020 to FR-022 | UC-04 | US-002 |
+| 5 Company setup | FR-010 to FR-016 | UC-01, UC-04, UC-05 | US-001 to US-003 |
+| 6 Chart of accounts | FR-020 to FR-022, FR-024 | UC-04 | US-002 |
 | 7 Journals and periods | FR-030 to FR-035, FR-040 to FR-043 | UC-06, UC-07, UC-15, UC-16 | US-010 to US-015 |
 | 8 Sales | FR-060 to FR-065 | UC-08 to UC-10 | US-020 to US-024 |
 | 9 Purchases | FR-070 to FR-074 | UC-11, UC-12 | US-030 to US-032 |
@@ -392,7 +394,6 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 
 ## 16. Open Points
 
-1. Should attachment removal be blocked, or should removed files be kept and hidden? The answer is needed for gap 2.
-2. Should Staff see financial statements? The current answer is no.
-3. Should vendor overpayments or advances be supported, as customer deposits are?
-4. The business questions in [PRD section 14](01-prd.md#14-open-questions) also apply.
+1. Should Staff see financial statements? The current answer is no.
+2. Should vendor overpayments or advances be supported, as customer deposits are?
+3. The business questions in [PRD section 14](01-prd.md#14-open-questions) also apply.
