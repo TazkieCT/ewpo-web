@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { updateCompany, updateSequence, type CompanyProfileInput } from '../../api/company'
+import { companyIsPkp, companyStandard } from '../../domain/compliance'
 import { scoped, useApp } from '../../app/useApp'
 import type { Sequence, SequenceType } from '../../domain/types'
 import { useT } from '../../i18n'
@@ -59,11 +60,15 @@ function CompanyTab() {
     dateFormat: company!.dateFormat,
     numberFormat: company!.numberFormat,
     logoDataUrl: company!.logoDataUrl,
+    accountingStandard: companyStandard(company),
+    isPkp: companyIsPkp(company),
   })
+  const [confirmStandard, setConfirmStandard] = useState(false)
   const action = useAction()
   const errors = fieldErrors(t, action.error)
   const editable = can('settings.edit')
   const fyLocked = db.journals.some((j) => j.companyId === companyId && j.status === 'posted')
+  const standardChanged = form.accountingStandard !== companyStandard(company)
   return (
     <Panel>
       <form
@@ -72,13 +77,19 @@ function CompanyTab() {
         onSubmit={async (e) => {
           e.preventDefault()
           const ok = await action.run(async () => {
-            await updateCompany(form)
+            await updateCompany(form, confirmStandard)
             return true
           })
           if (ok) toast(t('Settings saved'))
         }}
       >
         <CompanyProfileFields value={form} onChange={setForm} errors={errors} disabled={!editable} fyLocked={fyLocked} />
+        {standardChanged && fyLocked && (
+          <label className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-sm text-warn">
+            <input type="checkbox" className="mt-1" checked={confirmStandard} onChange={(e) => setConfirmStandard(e.target.checked)} />
+            {t('Journals are already posted. I confirm the change of accounting standard; it is recorded in the audit trail.')}
+          </label>
+        )}
         <p className="text-xs text-muted">{t('Base currency: IDR. Time zone: Asia/Jakarta (WIB).')}</p>
         {!Object.keys(errors).length && <ErrorNotice error={action.error} />}
         {editable && (
@@ -115,7 +126,7 @@ function UsersTab() {
 // Read-only for now: configurable rates are a Phase 2 requirement (FR-090).
 function TaxTab() {
   const t = useT()
-  const { db, companyId, money } = useApp()
+  const { db, companyId, money, company } = useApp()
   const rates = scoped(db.taxRates, companyId)
   return (
     <div className="flex max-w-2xl flex-col gap-3">
@@ -139,9 +150,34 @@ function TaxTab() {
           </tbody>
         </table>
       </Panel>
-      <Panel title={t('VAT with the alternative tax base (Phase 2)')}>
-        <p className="text-muted">{t('The statutory rate is 12% on a tax base of 11/12 of the price, so general goods and services carry 11%. Luxury goods use the full price.')}</p>
-        <p className="num mt-2">{t('Example for a price of {price}: tax base {base}, VAT {vat}', { price: money('1200000.00'), base: money('1100000.00'), vat: money('132000.00') })}</p>
+      <Panel title={t('VAT status')}>
+        <p className="text-muted">{companyIsPkp(company) ? t('The company is a PKP, so VAT can be charged on invoices and credited on bills.') : t('The company is not a PKP, so invoices and bills carry no VAT. Change this on the Company tab.')}</p>
+      </Panel>
+      <Panel title={t('Automatic tax journal (Phase 2)')} bodyClass="p-0">
+        <p className="px-4 pt-3 text-muted">{t('Example from the reference documents: consulting services of {amount} from a PKP vendor, with 11% VAT and 2% PPh 23.', { amount: money('10000000.00') })}</p>
+        <table className={table.table}>
+          <thead>
+            <tr>
+              <th className={table.th}>{t('Account')}</th>
+              <th className={table.thNum}>{t('Debit')}</th>
+              <th className={table.thNum}>{t('Credit')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              { account: t('Consulting expense (deductible)'), debit: '10000000.00' },
+              { account: t('VAT Receivable (PPN Masukan)'), debit: '1100000.00' },
+              { account: t('PPh 23 payable'), credit: '200000.00' },
+              { account: t('Accounts payable'), credit: '10900000.00' },
+            ].map((r) => (
+              <tr key={r.account}>
+                <td className={table.td}>{r.account}</td>
+                <td className={table.tdNum}>{r.debit ? money(r.debit) : ''}</td>
+                <td className={table.tdNum}>{r.credit ? money(r.credit) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Panel>
     </div>
   )

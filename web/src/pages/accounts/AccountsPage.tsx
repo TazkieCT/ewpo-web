@@ -5,8 +5,9 @@ import { accountInUse, createAccount, deleteAccount, setAccountActive, updateAcc
 import { hasOpeningJournal } from '../../api/company'
 import { scoped, useApp } from '../../app/useApp'
 import { SUBTYPES_BY_TYPE } from '../../domain/coaTemplates'
+import { allowsFairValue, companyStandard, FISCAL_STATUS_LABEL, FISCAL_STATUSES, needsFiscalStatus, TAX_OBJECT_CODES, VALUATION_METHODS } from '../../domain/compliance'
 import { accountTotals, normalBalance } from '../../domain/reports'
-import type { Account, AccountSubtype, AccountType } from '../../domain/types'
+import type { Account, AccountSubtype, AccountType, FiscalStatus, ValuationMethod } from '../../domain/types'
 import { useT } from '../../i18n'
 import { Button, cx, ErrorNotice, Field, fieldErrors, Input, LinkButton, Modal, MoneyText, PageHeader, Panel, Select, table, Textarea, useAction } from '../../ui/kit'
 import { useToast } from '../../ui/toast'
@@ -153,7 +154,7 @@ export function AccountsPage() {
 function AccountModal({ account, onClose }: { account?: Account; onClose: () => void }) {
   const t = useT()
   const toast = useToast()
-  const { db, companyId } = useApp()
+  const { db, companyId, company } = useApp()
   const [form, setForm] = useState<AccountInput>({
     code: account?.code ?? '',
     name: account?.name ?? '',
@@ -161,7 +162,11 @@ function AccountModal({ account, onClose }: { account?: Account; onClose: () => 
     subtype: account?.subtype ?? 'expense',
     parentId: account?.parentId,
     description: account?.description ?? '',
+    fiscalStatus: account?.fiscalStatus ?? (account ? undefined : 'DEDUCTIBLE'),
+    taxObjectCode: account?.taxObjectCode ?? '',
+    valuationMethod: account?.valuationMethod ?? 'HISTORICAL_COST',
   })
+  const standard = companyStandard(company)
   const action = useAction()
   const errors = fieldErrors(t, action.error)
   const inUse = account ? accountInUse(db, account.id) : false
@@ -272,6 +277,43 @@ function AccountModal({ account, onClose }: { account?: Account; onClose: () => 
               {parents.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code} · {p.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {needsFiscalStatus(form.type) && (
+          <Field label={t('Fiscal status')} hint={t('Used by the fiscal reconciliation: permanent differences become fiscal corrections.')}>
+            {(id) => (
+              <Select id={id} value={form.fiscalStatus ?? ''} onChange={(e) => setForm({ ...form, fiscalStatus: (e.target.value || undefined) as FiscalStatus | undefined })}>
+                <option value="">{t('Not set')}</option>
+                {FISCAL_STATUSES.map((f) => (
+                  <option key={f} value={f}>
+                    {t(FISCAL_STATUS_LABEL[f])}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
+        <Field label={t('Tax object code')} hint={t('Default tax for this account, such as PPh 23 or PPN.')} error={errors.taxObjectCode}>
+          {(id) => (
+            <Select id={id} value={form.taxObjectCode ?? ''} onChange={(e) => setForm({ ...form, taxObjectCode: e.target.value })}>
+              <option value="">{t('None')}</option>
+              {TAX_OBJECT_CODES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={t('Valuation method')} hint={allowsFairValue(standard) ? undefined : t('Fair value is only available under PSAK.')} error={errors.valuationMethod}>
+          {(id) => (
+            <Select id={id} value={form.valuationMethod ?? 'HISTORICAL_COST'} onChange={(e) => setForm({ ...form, valuationMethod: e.target.value as ValuationMethod })}>
+              {VALUATION_METHODS.filter((v) => v !== 'FAIR_VALUE' || allowsFairValue(standard) || form.valuationMethod === 'FAIR_VALUE').map((v) => (
+                <option key={v} value={v}>
+                  {v === 'FAIR_VALUE' ? t('Fair value') : t('Historical cost')}
                 </option>
               ))}
             </Select>

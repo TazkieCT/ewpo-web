@@ -28,6 +28,7 @@ export type Permission =
   | 'bankaccounts.edit'
   | 'periods.close'
   | 'periods.reopen'
+  | 'periods.hardlock'
   | 'periods.view'
   | 'reports.view'
   | 'audit.view'
@@ -54,6 +55,7 @@ const matrix: Record<Role, Permission[]> = {
     'bankaccounts.edit',
     'periods.close',
     'periods.reopen',
+    'periods.hardlock',
     'periods.view',
     'reports.view',
     'audit.view',

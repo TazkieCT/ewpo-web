@@ -111,6 +111,8 @@ function ProfileStep() {
     language: lang,
     dateFormat: 'dd/MM/yyyy',
     numberFormat: 'id',
+    accountingStandard: 'SAK_EP',
+    isPkp: false,
   })
   const action = useAction()
   const errors = fieldErrors(t, action.error)

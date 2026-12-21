@@ -257,6 +257,7 @@ const statusStyle: Record<string, string> = {
   void: 'bg-canvas text-faint border-line line-through',
   open: 'bg-ok-soft text-ok border-ok/30',
   closed: 'bg-canvas text-muted border-line-strong',
+  hard_locked: 'bg-ink text-white border-ink',
   failed: 'bg-danger-soft text-danger border-danger/30',
   reversed: 'bg-canvas text-muted border-line-strong',
 }
@@ -273,6 +274,7 @@ export const STATUS_LABEL: Record<string, string> = {
   void: 'Void',
   open: 'Open',
   closed: 'Closed',
+  hard_locked: 'Hard locked',
   failed: 'Send failed',
   reversed: 'Reversed',
 }

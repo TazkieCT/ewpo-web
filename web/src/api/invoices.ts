@@ -1,3 +1,4 @@
+import { companyIsPkp } from '../domain/compliance'
 import { isValidISODate } from '../domain/dates'
 import { billJournalLines, documentTotals, invoiceJournalLines } from '../domain/documents'
 import { fail } from '../domain/errors'
@@ -49,7 +50,11 @@ function buildLines(db: DB, companyId: ID, lines: DocLineInput[], allowed: Accou
     const account = findIn(db.accounts, companyId, l.accountId, 'Account')
     if (!allowed.includes(account.type) || account.systemKey) fail('VALIDATION', 'Line {row} uses an account that cannot be used here.', { row })
     if (!account.isActive) fail('ACCOUNT_INACTIVE', 'Line {row} uses the inactive account {account}.', { row, account: `${account.code} ${account.name}` })
-    if (l.taxRateId) findIn(db.taxRates, companyId, l.taxRateId, 'Tax rate')
+    if (l.taxRateId) {
+      findIn(db.taxRates, companyId, l.taxRateId, 'Tax rate')
+      // FR-016: PKP status switches on VAT.
+      if (!companyIsPkp(db.companies.find((c) => c.id === companyId))) fail('NOT_PKP', 'Line {row} has VAT, but the company is not a PKP. Remove the VAT or set the company as PKP in settings.', { row })
+    }
     return {
       id: newId(),
       description: l.description.trim(),

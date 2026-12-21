@@ -12,7 +12,10 @@ import { createContact } from './contacts'
 import { approveBill, issueInvoice, saveBillDraft, saveInvoiceDraft, submitBill, voidInvoice } from './invoices'
 import { createAndPostJournal, reverseJournal, saveJournalDraft, postJournalDraft } from './journals'
 import { payVendor, receivePayment, voidPayment } from './payments'
-import { closeChecklist, closePeriod, reopenPeriod } from './periods'
+import { closeChecklist, closePeriod, hardLockPeriod, reopenPeriod } from './periods'
+import { addAttachment, removeAttachment, sha256Hex, verifyAttachment } from './attachments'
+import { createAccount } from './accounts'
+import { updateCompany } from './company'
 import { recordCash } from './cash'
 import { getDb, getSession, replaceDb, setSession } from './store'
 import { acceptInvitation } from './auth'
@@ -214,5 +217,81 @@ describe('roles', () => {
     setSession(ownerSession)
     await postJournalDraft(draft.id)
     expect(db().journals.find((j) => j.id === draft.id)!.status).toBe('posted')
+  })
+})
+
+describe('compliance rules from the reference documents', () => {
+  beforeEach(onboard)
+
+  const profile = () => {
+    const c = db().companies.find((x) => x.id === companyId())!
+    return { name: c.name, taxId: c.taxId, address: c.address, fiscalYearStartMonth: c.fiscalYearStartMonth, language: c.language, dateFormat: c.dateFormat, numberFormat: c.numberFormat }
+  }
+
+  it('hard locks closed periods oldest first and never reopens them (FR-044, BR-11)', async () => {
+    const periods = db().periods.filter((p) => p.companyId === companyId()).sort((a, b) => a.startDate.localeCompare(b.startDate))
+    expect(await code(hardLockPeriod(periods[0].id))).toBe('NOT_CLOSED')
+    await closePeriod(periods[0].id, true)
+    await closePeriod(periods[1].id, true)
+    expect(await code(hardLockPeriod(periods[1].id))).toBe('EARLIER_NOT_LOCKED')
+    await hardLockPeriod(periods[0].id)
+    const locked = db().periods.find((p) => p.id === periods[0].id)!
+    expect(locked.status).toBe('hard_locked')
+    expect(locked.hardLockedBy).toBe(getSession()!.userId)
+    expect(await code(reopenPeriod(periods[0].id, 'audit fix'))).toBe('PERIOD_HARD_LOCKED')
+    const date = periods[0].startDate
+    expect(await code(createAndPostJournal({ entryDate: date, memo: 'x', lines: [{ accountId: acc('6-2000'), debit: '1' }, { accountId: acc('1-1100'), credit: '1' }] }))).toBe('PERIOD_HARD_LOCKED')
+    // A soft-locked period still needs reopening before a correction (decision in PRD 14.1).
+    expect(await code(createAndPostJournal({ entryDate: periods[1].startDate, memo: 'x', lines: [{ accountId: acc('6-2000'), debit: '1' }, { accountId: acc('1-1100'), credit: '1' }] }))).toBe('PERIOD_CLOSED')
+    await reopenPeriod(periods[1].id, 'correction')
+    expect(db().auditLogs.some((l) => l.action === 'hard_lock' && l.entityId === periods[0].id)).toBe(true)
+  })
+
+  it('keeps attachments of posted records and stores their SHA-256 (FR-140, FR-141)', async () => {
+    const dataUrl = 'data:application/pdf;base64,' + btoa('hello')
+    const draft = await saveJournalDraft({ entryDate: today, memo: 'd', lines: [{ accountId: acc('6-2000'), debit: '5' }, { accountId: acc('1-1100'), credit: '5' }] })
+    await addAttachment('journal', draft.id, { name: 'a.pdf', type: 'application/pdf', size: 5, dataUrl })
+    const file = db().attachments.find((a) => a.entityId === draft.id)!
+    expect(file.sha256).toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824')
+    expect(await verifyAttachment(file)).toBe(true)
+    expect(await verifyAttachment({ ...file, dataUrl: 'data:application/pdf;base64,' + btoa('hellO') })).toBe(false)
+    await removeAttachment(file.id)
+    await addAttachment('journal', draft.id, { name: 'b.pdf', type: 'application/pdf', size: 5, dataUrl })
+    await postJournalDraft(draft.id)
+    const kept = db().attachments.find((a) => a.entityId === draft.id)!
+    expect(await code(removeAttachment(kept.id))).toBe('ATTACHMENT_RETAINED')
+    expect(await sha256Hex(dataUrl)).toBe(kept.sha256)
+  })
+
+  it('validates a 16-digit NPWP and needs it for a PKP (FR-016)', async () => {
+    expect(await code(updateCompany({ ...profile(), taxId: '01.234.567.8-901.000' }))).toBe('VALIDATION')
+    expect(await code(updateCompany({ ...profile(), taxId: '', isPkp: true }))).toBe('VALIDATION')
+    await updateCompany({ ...profile(), taxId: '0123.4567.8901.2345', isPkp: true })
+    expect(db().companies.find((c) => c.id === companyId())!.isPkp).toBe(true)
+  })
+
+  it('blocks VAT for a non-PKP company (FR-016)', async () => {
+    await updateCompany({ ...profile(), isPkp: false })
+    const customer = await createContact({ kind: 'customer', name: 'Cust', email: '', phone: '', address: '', taxId: '', paymentTermsDays: 30 })
+    const lines = [{ description: 'Goods', quantity: '1', unitPrice: '1000', discountPct: '0', taxRateId: ppn(), accountId: acc('4-1000') }]
+    expect(await code(saveInvoiceDraft({ contactId: customer.id, issueDate: today, dueDate: today, notes: '', lines }))).toBe('NOT_PKP')
+    expect(await code(saveInvoiceDraft({ contactId: customer.id, issueDate: today, dueDate: today, notes: '', lines: [{ ...lines[0], taxRateId: undefined }] }))).toBe('OK')
+  })
+
+  it('allows fair value only under PSAK and confirms a standard change after posting (FR-015, FR-024)', async () => {
+    const input = { code: '1-3000', name: 'Investments', type: 'asset' as const, subtype: 'current_asset' as const, valuationMethod: 'FAIR_VALUE' as const }
+    expect(await code(createAccount(input))).toBe('FAIR_VALUE_NOT_ALLOWED')
+    expect(await code(updateCompany({ ...profile(), accountingStandard: 'PSAK' }))).toBe('STANDARD_CHANGE_NEEDS_CONFIRM')
+    await updateCompany({ ...profile(), accountingStandard: 'PSAK' }, true)
+    const account = await createAccount(input)
+    expect(account.valuationMethod).toBe('FAIR_VALUE')
+    expect(await code(updateCompany({ ...profile(), accountingStandard: 'SAK_EP' }, true))).toBe('FAIR_VALUE_IN_USE')
+  })
+
+  it('seeds both PPN rates and default fiscal status from the template', () => {
+    const rates = db().taxRates.filter((t) => t.companyId === companyId()).map((t) => t.rate)
+    expect(rates).toEqual(['11', '12'])
+    expect(db().accounts.find((a) => a.id === acc('6-2000'))!.fiscalStatus).toBe('DEDUCTIBLE')
+    expect(db().accounts.find((a) => a.id === acc('1-1100'))!.fiscalStatus).toBeUndefined()
   })
 })

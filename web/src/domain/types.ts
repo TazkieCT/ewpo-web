@@ -14,6 +14,11 @@ export type CoaTemplate = 'trading' | 'services' | 'manufacturing'
 
 export type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense'
 
+// Compliance attributes from the reference ERD (docs/05 section 5).
+export type AccountingStandard = 'PSAK' | 'SAK_EP' | 'SAK_EMKM'
+export type ValuationMethod = 'HISTORICAL_COST' | 'FAIR_VALUE'
+export type FiscalStatus = 'DEDUCTIBLE' | 'NONDEDUCTIBLE_PERM' | 'TEMP_DIFF' | 'NON_TAXABLE'
+
 // Subtype is an addition to the logical model: the cash flow statement
 // (indirect method) needs to know which balances are cash, working capital,
 // investing or financing.
@@ -64,6 +69,10 @@ export interface Company {
   dateFormat: DateFormat
   numberFormat: NumberFormat
   timezone: string
+  // FR-015 / FR-016. Optional only for data saved before these fields existed;
+  // companyStandard() and companyIsPkp() supply the defaults.
+  accountingStandard?: AccountingStandard
+  isPkp?: boolean
   coaTemplate?: CoaTemplate
   onboardingStep: 'coa' | 'opening' | 'invite' | 'done'
   openingBalanceDate?: ISODate
@@ -103,6 +112,10 @@ export interface Account {
   systemKey?: SystemKey
   isActive: boolean
   description?: string
+  // FR-024. The report line (FR-025) is the subtype, which drives the report sections.
+  fiscalStatus?: FiscalStatus
+  taxObjectCode?: string
+  valuationMethod?: ValuationMethod
 }
 
 export interface FiscalYear {
@@ -120,9 +133,12 @@ export interface Period {
   index: number
   startDate: ISODate
   endDate: ISODate
-  status: 'open' | 'closed'
+  // 'closed' is SOFT_LOCKED in docs/05 and 'hard_locked' is HARD_LOCKED.
+  status: 'open' | 'closed' | 'hard_locked'
   closedAt?: Timestamp
   closedBy?: ID
+  hardLockedAt?: Timestamp
+  hardLockedBy?: ID
 }
 
 export type JournalSource =
@@ -327,6 +343,8 @@ export interface Attachment {
   mimeType: string
   size: number
   dataUrl: string
+  // FR-141: SHA-256 of the file content, hex. Missing on files saved before it existed.
+  sha256?: string
   uploadedBy: ID
   createdAt: Timestamp
 }

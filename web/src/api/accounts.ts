@@ -1,8 +1,9 @@
 import { SUBTYPES_BY_TYPE } from '../domain/coaTemplates'
+import { allowsFairValue, companyStandard, FISCAL_STATUSES, needsFiscalStatus, STANDARD_LABEL } from '../domain/compliance'
 import { fail } from '../domain/errors'
 import { newId } from '../domain/ids'
 import { audit } from '../domain/ledger'
-import type { Account, AccountSubtype, AccountType, DB, ID } from '../domain/types'
+import type { Account, AccountSubtype, AccountType, DB, FiscalStatus, ID, ValuationMethod } from '../domain/types'
 import { ctxFor, findIn, requireText } from './core'
 import { transact } from './store'
 
@@ -13,6 +14,29 @@ export interface AccountInput {
   subtype: AccountSubtype
   parentId?: ID
   description?: string
+  // FR-024
+  fiscalStatus?: FiscalStatus
+  taxObjectCode?: string
+  valuationMethod?: ValuationMethod
+}
+
+// FR-024: fiscal status, tax object code and valuation method. Fair value is
+// only for PSAK companies (reference ERD, chart_of_accounts.valuation_method).
+function complianceFields(db: DB, companyId: ID, input: AccountInput) {
+  if (input.fiscalStatus && !FISCAL_STATUSES.includes(input.fiscalStatus)) fail('VALIDATION', 'Choose a valid fiscal status.')
+  const standard = companyStandard(db.companies.find((c) => c.id === companyId))
+  if (input.valuationMethod === 'FAIR_VALUE' && !allowsFairValue(standard)) {
+    fail('FAIR_VALUE_NOT_ALLOWED', 'Fair value is only available under PSAK. This company uses {standard}.', { standard: STANDARD_LABEL[standard] }, [
+      { field: 'valuationMethod', message: 'Fair value is only available under PSAK. This company uses {standard}.', params: { standard: STANDARD_LABEL[standard] } },
+    ])
+  }
+  const taxObjectCode = input.taxObjectCode?.trim() || undefined
+  if (taxObjectCode && taxObjectCode.length > 15) fail('VALIDATION', 'Keep the tax object code to 15 characters or fewer.', {}, [{ field: 'taxObjectCode', message: 'Keep the tax object code to 15 characters or fewer.' }])
+  return {
+    fiscalStatus: needsFiscalStatus(input.type) ? input.fiscalStatus || undefined : undefined,
+    taxObjectCode,
+    valuationMethod: input.valuationMethod ?? 'HISTORICAL_COST',
+  }
 }
 
 export function accountInUse(db: DB, accountId: ID): boolean {
@@ -46,6 +70,7 @@ export async function createAccount(input: AccountInput): Promise<Account> {
   return transact((db) => {
     const ctx = ctxFor(db, 'accounts.edit')
     validate(db, ctx.companyId, input)
+    const compliance = complianceFields(db, ctx.companyId, input)
     const account: Account = {
       id: newId(),
       companyId: ctx.companyId,
@@ -57,6 +82,7 @@ export async function createAccount(input: AccountInput): Promise<Account> {
       description: input.description?.trim() || undefined,
       isSystem: false,
       isActive: true,
+      ...compliance,
     }
     db.accounts.push(account)
     audit(db, ctx, 'create', 'account', account.id, `Created account ${account.code} ${account.name}`, undefined, account)
@@ -76,8 +102,10 @@ export async function updateAccount(id: ID, input: AccountInput): Promise<void> 
       requireText(input.name, 'name', 'Name')
       if (db.accounts.some((a) => a.companyId === ctx.companyId && a.code === input.code.trim() && a.id !== id)) fail('CODE_TAKEN', 'Account code {code} is already used.', { code: input.code })
     }
+    const compliance = complianceFields(db, ctx.companyId, input)
     const before = { ...account }
     Object.assign(account, {
+      ...compliance,
       code: input.code.trim(),
       name: input.name.trim(),
       type: account.isSystem ? account.type : input.type,

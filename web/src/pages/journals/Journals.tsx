@@ -200,7 +200,7 @@ export function JournalForm() {
       <dl className="mb-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
         {[
           { label: t('Number'), value: t('Assigned when posted') },
-          { label: t('Period'), value: period ? `${periodLabel(period.startDate, lang)} · ${period.status === 'open' ? t('Open') : t('Closed')}` : t('No period for this date') },
+          { label: t('Period'), value: period ? `${periodLabel(period.startDate, lang)} · ${period.status === 'open' ? t('Open') : period.status === 'hard_locked' ? t('Hard locked') : t('Closed')}` : t('No period for this date') },
           { label: t('Source'), value: t('Manual journal') },
           { label: t('Currency'), value: 'IDR' },
         ].map((x) => (

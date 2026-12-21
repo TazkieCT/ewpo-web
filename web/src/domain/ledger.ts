@@ -27,6 +27,8 @@ export function findPeriod(db: DB, companyId: ID, date: ISODate): Period | undef
 export function assertOpenPeriod(db: DB, companyId: ID, date: ISODate): Period {
   const period = findPeriod(db, companyId, date)
   if (!period) fail('PERIOD_NOT_FOUND', 'There is no accounting period for {date}. Periods exist for the current and next fiscal year.', { date })
+  // BR-11 / FR-044: a hard-locked period is final and cannot be reopened.
+  if (period.status === 'hard_locked') fail('PERIOD_HARD_LOCKED', 'The period containing {date} is hard locked after audit or tax filing and can never change. Use a date in an open period.', { date })
   if (period.status === 'closed') fail('PERIOD_CLOSED', 'The period containing {date} is closed. Ask the Owner to reopen it, or use a date in an open period.', { date })
   return period
 }

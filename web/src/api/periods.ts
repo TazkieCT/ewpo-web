@@ -74,7 +74,7 @@ export async function closePeriod(periodId: ID, confirmWarnings: boolean): Promi
   transact((db) => {
     const ctx = ctxFor(db, 'periods.close')
     const period = findIn(db.periods, ctx.companyId, periodId, 'Period')
-    if (period.status === 'closed') fail('VALIDATION', 'This period is already closed.')
+    if (period.status !== 'open') fail('VALIDATION', 'This period is already closed.')
     const items = closeChecklist(db, ctx.companyId, periodId)
     if (items.some((i) => i.level === 'blocker')) fail('CLOSE_BLOCKED', 'Resolve the blocking items before closing.')
     if (items.some((i) => i.level === 'warning') && !confirmWarnings) fail('CLOSE_NEEDS_CONFIRM', 'Confirm the warnings to close the period.')
@@ -96,9 +96,10 @@ export async function reopenPeriod(periodId: ID, reason: string): Promise<void> 
   transact((db) => {
     const ctx = ctxFor(db, 'periods.reopen')
     const period = findIn(db.periods, ctx.companyId, periodId, 'Period')
+    if (period.status === 'hard_locked') fail('PERIOD_HARD_LOCKED', 'This period is hard locked and can never be reopened.')
     if (period.status !== 'closed') fail('VALIDATION', 'This period is already open.')
     if (!reason.trim()) fail('VALIDATION', 'Give a reason for reopening.', {}, [{ field: 'reason', message: 'Give a reason for reopening.' }])
-    const laterClosed = db.periods.some((p) => p.companyId === ctx.companyId && p.startDate > period.startDate && p.status === 'closed')
+    const laterClosed = db.periods.some((p) => p.companyId === ctx.companyId && p.startDate > period.startDate && p.status !== 'open')
     if (laterClosed) fail('LATER_CLOSED', 'A later period is closed. Reopen the most recent closed period first.')
     period.status = 'open'
     period.closedAt = undefined
@@ -110,5 +111,23 @@ export async function reopenPeriod(periodId: ID, reason: string): Promise<void> 
       if (closing) postReversal(db, ctx, closing, period.endDate, 'Reverse year-end closing (period reopened)', 'year_end', period.fiscalYearId)
     }
     audit(db, ctx, 'reopen', 'period', period.id, `Reopened period ${period.startDate} to ${period.endDate}: ${reason.trim()}`)
+  })
+}
+
+// FR-044 / BR-11: Owner only, on a closed period, after audit or tax filing.
+// It can never be undone. Periods are hard locked oldest first, so every
+// hard-locked period has only hard-locked periods before it.
+export async function hardLockPeriod(periodId: ID): Promise<void> {
+  transact((db) => {
+    const ctx = ctxFor(db, 'periods.hardlock')
+    const period = findIn(db.periods, ctx.companyId, periodId, 'Period')
+    if (period.status === 'hard_locked') fail('VALIDATION', 'This period is already hard locked.')
+    if (period.status !== 'closed') fail('NOT_CLOSED', 'Close the period before hard locking it.')
+    const earlier = db.periods.some((p) => p.companyId === ctx.companyId && p.endDate < period.startDate && p.status !== 'hard_locked')
+    if (earlier) fail('EARLIER_NOT_LOCKED', 'Hard lock the earlier periods first, oldest first.')
+    period.status = 'hard_locked'
+    period.hardLockedAt = nowTs()
+    period.hardLockedBy = ctx.userId
+    audit(db, ctx, 'hard_lock', 'period', period.id, `Hard locked period ${period.startDate} to ${period.endDate}`)
   })
 }

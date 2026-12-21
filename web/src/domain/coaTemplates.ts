@@ -6,6 +6,7 @@ export interface TemplateAccount {
   type: AccountType
   subtype: AccountSubtype
   systemKey?: SystemKey
+  taxObjectCode?: string
 }
 
 // Base list from docs/05 section 7, extended with the accounts the MVP flows
@@ -14,13 +15,13 @@ const base: TemplateAccount[] = [
   { code: '1-1000', name: { en: 'Cash on Hand', id: 'Kas' }, type: 'asset', subtype: 'cash' },
   { code: '1-1100', name: { en: 'Bank', id: 'Bank' }, type: 'asset', subtype: 'bank' },
   { code: '1-1200', name: { en: 'Accounts Receivable', id: 'Piutang Usaha' }, type: 'asset', subtype: 'receivable', systemKey: 'ar' },
-  { code: '1-1400', name: { en: 'VAT Receivable', id: 'PPN Masukan' }, type: 'asset', subtype: 'current_asset', systemKey: 'vat_receivable' },
+  { code: '1-1400', name: { en: 'VAT Receivable', id: 'PPN Masukan' }, type: 'asset', subtype: 'current_asset', systemKey: 'vat_receivable', taxObjectCode: 'PPN' },
   { code: '1-1500', name: { en: 'Prepaid Expenses', id: 'Biaya Dibayar di Muka' }, type: 'asset', subtype: 'current_asset' },
   { code: '1-2000', name: { en: 'Equipment', id: 'Peralatan' }, type: 'asset', subtype: 'fixed_asset' },
   { code: '1-2100', name: { en: 'Accumulated Depreciation', id: 'Akumulasi Penyusutan' }, type: 'asset', subtype: 'fixed_asset' },
   { code: '2-1000', name: { en: 'Accounts Payable', id: 'Utang Usaha' }, type: 'liability', subtype: 'payable', systemKey: 'ap' },
-  { code: '2-1100', name: { en: 'VAT Payable', id: 'PPN Keluaran' }, type: 'liability', subtype: 'current_liability', systemKey: 'vat_payable' },
-  { code: '2-1200', name: { en: 'Withholding Tax Payable', id: 'Utang PPh' }, type: 'liability', subtype: 'current_liability' },
+  { code: '2-1100', name: { en: 'VAT Payable', id: 'PPN Keluaran' }, type: 'liability', subtype: 'current_liability', systemKey: 'vat_payable', taxObjectCode: 'PPN' },
+  { code: '2-1200', name: { en: 'Withholding Tax Payable', id: 'Utang PPh' }, type: 'liability', subtype: 'current_liability', taxObjectCode: 'PPh 23' },
   { code: '2-1300', name: { en: 'Customer Deposits', id: 'Uang Muka Pelanggan' }, type: 'liability', subtype: 'current_liability', systemKey: 'customer_deposits' },
   { code: '2-1400', name: { en: 'Accrued Expenses', id: 'Biaya yang Masih Harus Dibayar' }, type: 'liability', subtype: 'current_liability' },
   { code: '2-2000', name: { en: 'Bank Loan', id: 'Utang Bank' }, type: 'liability', subtype: 'long_term_liability' },

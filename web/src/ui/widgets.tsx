@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { addAttachment, ALLOWED_TYPES, removeAttachment } from '../api/attachments'
+import { addAttachment, ALLOWED_TYPES, isRecordPosted, removeAttachment } from '../api/attachments'
 import { scoped, useApp } from '../app/useApp'
 import type { Account, AccountType, AttachmentEntity, Contact, ID, Journal } from '../domain/types'
 import { useT } from '../i18n'
@@ -97,6 +97,8 @@ export function Attachments({ entityType, entityId, canEdit }: { entityType: Att
   const input = useRef<HTMLInputElement>(null)
   const action = useAction()
   const files = scoped(db.attachments, companyId).filter((a) => a.entityType === entityType && a.entityId === entityId)
+  // FR-140: files on posted records are kept for 10 years.
+  const retained = isRecordPosted(db, entityType, entityId)
   return (
     <div className="flex flex-col gap-2">
       {files.length === 0 && <p className="text-sm text-muted">{canEdit ? t('No files yet. Attach the receipt, contract or vendor document as proof.') : t('No files attached.')}</p>}
@@ -104,12 +106,19 @@ export function Attachments({ entityType, entityId, canEdit }: { entityType: Att
         <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
           {files.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-              <a href={f.dataUrl} download={f.fileName} className="min-w-0 truncate text-brand hover:underline">
-                {f.fileName}
-              </a>
+              <span className="flex min-w-0 flex-col">
+                <a href={f.dataUrl} download={f.fileName} className="truncate text-brand hover:underline">
+                  {f.fileName}
+                </a>
+                {f.sha256 && (
+                  <span className="num truncate text-[11px] text-faint" title={f.sha256}>
+                    SHA-256 {f.sha256.slice(0, 16)}…
+                  </span>
+                )}
+              </span>
               <span className="flex shrink-0 items-center gap-3 text-xs text-muted">
                 {Math.ceil(f.size / 1024)} KB · {timestamp(f.createdAt)}
-                {canEdit && (
+                {canEdit && !retained && (
                   <button type="button" className="text-danger hover:underline" onClick={() => action.run(() => removeAttachment(f.id))}>
                     {t('Remove')}
                   </button>
@@ -119,6 +128,7 @@ export function Attachments({ entityType, entityId, canEdit }: { entityType: Att
           ))}
         </ul>
       )}
+      {files.length > 0 && retained && <p className="text-xs text-muted">{t('Files on a posted record are kept for at least 10 years and cannot be removed.')}</p>}
       {canEdit && (
         <div>
           <input

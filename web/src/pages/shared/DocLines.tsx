@@ -1,5 +1,6 @@
 import type { DocLineInput } from '../../api/invoices'
 import { scoped, useApp } from '../../app/useApp'
+import { companyIsPkp } from '../../domain/compliance'
 import { documentTotals, lineAmounts } from '../../domain/documents'
 import { D } from '../../domain/money'
 import type { AccountType, DocLine } from '../../domain/types'
@@ -28,8 +29,10 @@ export function asDocLines(rows: LineRow[]): DocLine[] {
 // discount and tax, with totals worked out as they are typed.
 export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, defaultAccountId, compact }: { rows: LineRow[]; onChange: (rows: LineRow[]) => void; accountTypes: AccountType[]; accountLabel: string; defaultAccountId?: string; compact?: boolean }) {
   const t = useT()
-  const { db, companyId } = useApp()
+  const { db, companyId, company } = useApp()
   const taxRates = scoped(db.taxRates, companyId).filter((r) => r.isActive)
+  // FR-016: VAT only for a PKP. Rows that already carry tax keep the column so it can be removed.
+  const showTax = companyIsPkp(company) || rows.some((r) => r.taxRateId)
   const update = (k: number, patch: Partial<LineRow>) => onChange(rows.map((r) => (r.key === k ? { ...r, ...patch } : r)))
   const totals = documentTotals(asDocLines(rows), db.taxRates)
   return (
@@ -43,7 +46,7 @@ export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, def
               <th className={cx(table.thNum, compact ? 'w-16' : 'w-20')}>{t('Qty')}</th>
               <th className={cx(table.thNum, compact ? 'min-w-28' : 'w-36')}>{t('Price')}</th>
               <th className={cx(table.thNum, compact ? 'w-16' : 'w-20')}>{t('Disc %')}</th>
-              <th className={cx(table.th, compact ? 'min-w-32' : 'w-36')}>{t('Tax')}</th>
+              {showTax && <th className={cx(table.th, compact ? 'min-w-32' : 'w-36')}>{t('Tax')}</th>}
               <th className={cx(table.thNum, compact ? 'min-w-20' : 'w-36')}>{t('Amount')}</th>
               <th className={cx(table.th, 'w-10')} />
             </tr>
@@ -68,7 +71,7 @@ export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, def
                   <td className="border-b border-line px-2 py-1.5">
                     <Input aria-label={t('Discount line {row}', { row: i + 1 })} inputMode="decimal" className="text-right num" value={r.discountPct} onChange={(e) => update(r.key, { discountPct: e.target.value.replace(',', '.') })} />
                   </td>
-                  <td className="border-b border-line px-2 py-1.5">
+                  {showTax && <td className="border-b border-line px-2 py-1.5">
                     <Select aria-label={t('Tax line {row}', { row: i + 1 })} value={r.taxRateId} onChange={(e) => update(r.key, { taxRateId: e.target.value })}>
                       <option value="">{t('No tax')}</option>
                       {taxRates.map((tr) => (
@@ -77,7 +80,7 @@ export function DocLinesEditor({ rows, onChange, accountTypes, accountLabel, def
                         </option>
                       ))}
                     </Select>
-                  </td>
+                  </td>}
                   <td className={cx(table.tdNum, 'align-middle')}>
                     <MoneyText value={amount.net} />
                   </td>

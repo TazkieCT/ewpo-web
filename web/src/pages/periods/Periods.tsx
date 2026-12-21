@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { closeChecklist, closePeriod, reopenPeriod, type ChecklistItem } from '../../api/periods'
+import { closeChecklist, closePeriod, hardLockPeriod, reopenPeriod, type ChecklistItem } from '../../api/periods'
 import { scoped, useApp } from '../../app/useApp'
 import { periodLabel } from '../../domain/dates'
 import type { Period } from '../../domain/types'
@@ -16,10 +16,15 @@ export function PeriodsPage() {
   const { db, companyId, today, can, date, timestamp, money } = useApp()
   const [closing, setClosing] = useState<Period | null>(null)
   const [reopening, setReopening] = useState<Period | null>(null)
+  const [locking, setLocking] = useState<Period | null>(null)
   const years = scoped(db.fiscalYears, companyId).sort((a, b) => a.startDate.localeCompare(b.startDate))
   const periods = scoped(db.periods, companyId).sort((a, b) => a.startDate.localeCompare(b.startDate))
   const nextToClose = periods.find((p) => p.status === 'open')
   const lastClosed = [...periods].reverse().find((p) => p.status === 'closed')
+  // FR-044: hard lock goes oldest first, so only the earliest closed period qualifies.
+  const nextToLock = periods.find((p) => p.status === 'closed')
+  const statusText = (p: Period) => (p.status === 'hard_locked' ? t('Hard locked') : p.status === 'closed' ? t('Closed') : t('Open'))
+  const historyAction = (action: string) => (action === 'close' ? t('Closed') : action === 'hard_lock' ? t('Hard locked') : t('Reopened'))
   const userName = (id?: string) => db.users.find((u) => u.id === id)?.fullName ?? ''
   const items = nextToClose ? closeChecklist(db, companyId, nextToClose.id) : []
   const blockers = items.filter((i) => i.level === 'blocker').length
@@ -35,7 +40,7 @@ export function PeriodsPage() {
     <>
       <PageHeader
         title={t('Accounting periods')}
-        subtitle={t('Close each month after review. Nothing can be posted into a closed period. Periods close oldest first and reopen latest first.')}
+        subtitle={t('Close each month after review. Nothing can be posted into a closed period; to correct it, reopen it first. After audit or tax filing, the Owner can hard lock a period for good.')}
         actions={
           can('reports.view') && (
             <Link to="/reports/trial-balance" className="text-sm text-brand hover:underline">
@@ -91,8 +96,8 @@ export function PeriodsPage() {
               {year.map((p) => (
                 <span
                   key={p.id}
-                  title={`${periodLabel(p.startDate, lang)} · ${p.status === 'closed' ? t('Closed') : t('Open')}`}
-                  className={cx('rounded py-1.5 text-center text-xs font-medium', p.status === 'closed' ? 'bg-canvas text-muted' : 'bg-ok-soft text-ok', p.id === nextToClose?.id && 'bg-warn-soft text-warn outline-2 outline-[#e3a13b]')}
+                  title={`${periodLabel(p.startDate, lang)} · ${statusText(p)}`}
+                  className={cx('rounded py-1.5 text-center text-xs font-medium', p.status === 'hard_locked' ? 'bg-ink text-white' : p.status === 'closed' ? 'bg-canvas text-muted' : 'bg-ok-soft text-ok', p.id === nextToClose?.id && 'bg-warn-soft text-warn outline-2 outline-[#e3a13b]')}
                 >
                   {periodLabel(p.startDate, lang).slice(0, 3)}
                 </span>
@@ -107,7 +112,7 @@ export function PeriodsPage() {
                   return (
                     <li key={l.id} className="flex justify-between gap-3">
                       <span>
-                        {p ? periodLabel(p.startDate, lang) : ''} · {l.action === 'close' ? t('Closed') : t('Reopened')} · {userName(l.userId)}
+                        {p ? periodLabel(p.startDate, lang) : ''} · {historyAction(l.action)} · {userName(l.userId)}
                       </span>
                       <span className="num text-muted">{timestamp(l.createdAt)}</span>
                     </li>
@@ -146,11 +151,19 @@ export function PeriodsPage() {
                           <td className={table.td}>
                             <StatusBadge status={p.status} />
                           </td>
-                          <td className={cx(table.td, 'text-muted')}>{p.closedAt ? `${userName(p.closedBy)} · ${timestamp(p.closedAt)}` : '—'}</td>
+                          <td className={cx(table.td, 'text-muted')}>
+                            {p.closedAt ? `${userName(p.closedBy)} · ${timestamp(p.closedAt)}` : '—'}
+                            {p.hardLockedAt && <div className="text-xs">{t('Hard locked by {name} · {time}', { name: userName(p.hardLockedBy), time: timestamp(p.hardLockedAt) })}</div>}
+                          </td>
                           <td className={cx(table.td, 'text-right')}>
                             {p.id === nextToClose?.id && can('periods.close') && (
                               <Button size="sm" onClick={() => setClosing(p)}>
                                 {t('Close period')}
+                              </Button>
+                            )}
+                            {p.id === nextToLock?.id && can('periods.hardlock') && (
+                              <Button size="sm" variant="ghost" onClick={() => setLocking(p)}>
+                                {t('Hard lock')}
                               </Button>
                             )}
                             {p.id === lastClosed?.id && can('periods.reopen') && (
@@ -169,6 +182,7 @@ export function PeriodsPage() {
         ))}
       </div>
       {closing && <CloseModal period={closing} onClose={() => setClosing(null)} />}
+      {locking && <HardLockModal period={locking} onClose={() => setLocking(null)} />}
       <ReasonDialog
         open={Boolean(reopening)}
         onClose={() => setReopening(null)}
@@ -250,6 +264,51 @@ function CloseModal({ period, onClose }: { period: Period; onClose: () => void }
         </label>
       )}
       <p className="mt-3 text-xs text-muted">{t('After closing, entries dated in this period are rejected. Only the Owner can reopen it.')}</p>
+      <ErrorNotice error={action.error} className="mt-3" />
+    </Modal>
+  )
+}
+
+// FR-044 / UC-23: irreversible, so it needs an explicit confirmation.
+function HardLockModal({ period, onClose }: { period: Period; onClose: () => void }) {
+  const t = useT()
+  const { lang } = useLang()
+  const toast = useToast()
+  const [confirmed, setConfirmed] = useState(false)
+  const action = useAction()
+  const label = periodLabel(period.startDate, lang)
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('Hard lock {period}', { period: label })}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
+          <Button
+            variant="danger"
+            disabled={action.pending || !confirmed}
+            onClick={async () => {
+              const ok = await action.run(async () => {
+                await hardLockPeriod(period.id)
+                return true
+              })
+              if (ok) {
+                toast(t('Period hard locked'))
+                onClose()
+              }
+            }}
+          >
+            {t('Hard lock')}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm">{t('Hard lock a period once it has been audited or reported to the tax office. A hard-locked period can never be reopened, and nothing dated in it can be posted or voided again.')}</p>
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        {t('I understand that this cannot be undone.')}
+      </label>
       <ErrorNotice error={action.error} className="mt-3" />
     </Modal>
   )

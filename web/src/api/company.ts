@@ -1,9 +1,10 @@
 import { templateAccounts } from '../domain/coaTemplates'
+import { companyStandard, defaultValuation, isValidNpwp, needsFiscalStatus } from '../domain/compliance'
 import { addMonths, daysInMonth, parseISO, todayISO, toISO } from '../domain/dates'
 import { fail } from '../domain/errors'
 import { newId, newToken, nowTs } from '../domain/ids'
 import { audit, postJournal, type LineInput } from '../domain/ledger'
-import type { CoaTemplate, Company, DateFormat, DB, ISODate, Language, Membership, NumberFormat, Role, SequenceType } from '../domain/types'
+import type { AccountingStandard, CoaTemplate, Company, DateFormat, DB, ISODate, Language, Membership, NumberFormat, Role, SequenceType } from '../domain/types'
 import { ctxFor, isEmail, requireText, sendEmail } from './core'
 import { getDb, getSession, setSession, transact } from './store'
 
@@ -56,12 +57,19 @@ export interface CompanyProfileInput {
   dateFormat: DateFormat
   numberFormat: NumberFormat
   logoDataUrl?: string
+  // FR-015 / FR-016. Omitted means SAK EP and PKP.
+  accountingStandard?: AccountingStandard
+  isPkp?: boolean
 }
 
 function validateProfile(input: CompanyProfileInput) {
   requireText(input.name, 'name', 'Company name')
-  if (input.taxId.trim() && !/^[\d.\-\s]{15,20}$/.test(input.taxId.trim())) {
-    fail('VALIDATION', 'NPWP should have 15 or 16 digits.', {}, [{ field: 'taxId', message: 'NPWP should have 15 or 16 digits.' }])
+  // FR-016: the 16-digit NPWP format used by Coretax.
+  if (input.taxId.trim() && !isValidNpwp(input.taxId)) {
+    fail('VALIDATION', 'NPWP must have 16 digits.', {}, [{ field: 'taxId', message: 'NPWP must have 16 digits.' }])
+  }
+  if (input.isPkp && !input.taxId.trim()) {
+    fail('VALIDATION', 'A PKP company needs its NPWP.', {}, [{ field: 'taxId', message: 'A PKP company needs its NPWP.' }])
   }
   if (!(input.fiscalYearStartMonth >= 1 && input.fiscalYearStartMonth <= 12)) fail('VALIDATION', 'Choose the month the fiscal year starts.')
 }
@@ -84,6 +92,8 @@ export async function createCompany(input: CompanyProfileInput): Promise<void> {
       dateFormat: input.dateFormat,
       numberFormat: input.numberFormat,
       timezone: 'Asia/Jakarta',
+      accountingStandard: input.accountingStandard ?? 'SAK_EP',
+      isPkp: input.isPkp ?? true,
       onboardingStep: 'coa',
       createdAt: nowTs(),
     }
@@ -118,18 +128,25 @@ export async function applyCoaTemplate(template: CoaTemplate): Promise<void> {
         isSystem: Boolean(t.systemKey),
         systemKey: t.systemKey,
         isActive: true,
+        valuationMethod: defaultValuation(),
+        fiscalStatus: needsFiscalStatus(t.type) ? 'DEDUCTIBLE' : undefined,
+        taxObjectCode: t.taxObjectCode,
       })
     }
     const byCode = (code: string) => db.accounts.find((a) => a.companyId === ctx.companyId && a.code === code)!
-    db.taxRates.push({
-      id: newId(),
-      companyId: ctx.companyId,
-      name: 'PPN 11%',
-      rate: '11',
-      payableAccountId: byCode('2-1100').id,
-      receivableAccountId: byCode('1-1400').id,
-      isActive: true,
-    })
+    // The reference documents give PPN as 11% or 12%; 11% is listed first
+    // because their journal example uses it.
+    for (const rate of ['11', '12']) {
+      db.taxRates.push({
+        id: newId(),
+        companyId: ctx.companyId,
+        name: `PPN ${rate}%`,
+        rate,
+        payableAccountId: byCode('2-1100').id,
+        receivableAccountId: byCode('1-1400').id,
+        isActive: true,
+      })
+    }
     db.bankAccounts.push(
       { id: newId(), companyId: ctx.companyId, accountId: byCode('1-1000').id, name: byCode('1-1000').name, bankName: '', accountNumber: '', currency: 'IDR', isActive: true },
       { id: newId(), companyId: ctx.companyId, accountId: byCode('1-1100').id, name: byCode('1-1100').name, bankName: '', accountNumber: '', currency: 'IDR', isActive: true },
@@ -164,12 +181,21 @@ export async function setOnboardingStep(step: Company['onboardingStep']): Promis
   })
 }
 
-export async function updateCompany(input: CompanyProfileInput): Promise<void> {
+export async function updateCompany(input: CompanyProfileInput, confirmStandardChange = false): Promise<void> {
   validateProfile(input)
   transact((db) => {
     const ctx = ctxFor(db, 'settings.edit')
     const company = db.companies.find((c) => c.id === ctx.companyId)!
     const before = { ...company }
+    const standard = input.accountingStandard ?? companyStandard(company)
+    if (standard !== companyStandard(company)) {
+      // FRD 13.1: changing the standard after posting needs confirmation and an audit record.
+      const posted = db.journals.some((j) => j.companyId === company.id && j.status === 'posted')
+      if (posted && !confirmStandardChange) fail('STANDARD_CHANGE_NEEDS_CONFIRM', 'Journals are already posted under the current standard. Confirm to change the accounting standard.')
+      if (standard !== 'PSAK' && db.accounts.some((a) => a.companyId === company.id && a.valuationMethod === 'FAIR_VALUE')) {
+        fail('FAIR_VALUE_IN_USE', 'Some accounts use fair value, which only PSAK allows. Change them to historical cost first.')
+      }
+    }
     const fyChanged = company.fiscalYearStartMonth !== input.fiscalYearStartMonth
     if (fyChanged && db.journals.some((j) => j.companyId === company.id && j.status === 'posted')) {
       fail('FY_LOCKED', 'The fiscal year start cannot change after journals have been posted.')
@@ -183,6 +209,8 @@ export async function updateCompany(input: CompanyProfileInput): Promise<void> {
       dateFormat: input.dateFormat,
       numberFormat: input.numberFormat,
       logoDataUrl: input.logoDataUrl,
+      accountingStandard: standard,
+      isPkp: input.isPkp ?? company.isPkp ?? true,
     })
     if (fyChanged) {
       const fyIds = new Set(db.fiscalYears.filter((f) => f.companyId === company.id).map((f) => f.id))

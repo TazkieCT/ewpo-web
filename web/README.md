@@ -62,9 +62,24 @@ These are interpretations, not settled requirements. Each needs a product decisi
 8. **Account subtype.** Added to the account model (not in docs/05) because the cash flow statement needs to know which balances are cash, working capital, investing or financing.
 9. **Rounding.** Line amounts are rounded half-up to 2 decimals; totals are sums of rounded lines.
 
+## Compliance features from the reference documents
+
+Built from the PDFs in `docs/` (PRD FR-015, FR-016, FR-024, FR-044, FR-140, FR-141):
+
+| Feature | Where |
+|---------|-------|
+| Accounting standard (PSAK, SAK EP, SAK EMKM) and PKP status; 16-digit NPWP | Onboarding and `/settings` |
+| Fiscal status, tax object code and valuation method per account; fair value only under PSAK | `/accounts` |
+| VAT only for a PKP company; PPN 11% and 12% rates | Invoice and bill lines |
+| Hard lock of closed periods, Owner only, oldest first, never reopened | `/periods` |
+| A closed period must be reopened before a correction | `/periods` |
+| Attachments get a SHA-256 hash and cannot be removed once the record is posted | Attachment panels |
+
+Data saved before these fields existed is read as SAK EP and PKP, so existing documents keep their VAT.
+
 ## Not in this build
 
-- P1 and P2 features: tax configuration, withholding tax, multi-currency, bank import and reconciliation, inventory, recurring entries, credit notes, reminders, multi-company switching, 2FA.
+- P1 and P2 features: withholding tax and the automatic tax journal, fiscal reconciliation and deferred tax, fixed assets, tax export, multi-currency, bank import and reconciliation, inventory, recurring entries, credit notes, reminders, multi-company switching, 2FA.
 - Applying a customer deposit to a later invoice. Deposits are recorded as a liability; using them needs a credit-note style flow (P1).
 - Server-side PDF rendering. The invoice PDF uses the browser's "Save as PDF".
 - Emails are generated in English only.
