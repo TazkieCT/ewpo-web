@@ -29,12 +29,12 @@ The [PRD](01-prd.md) says what Ewpo must do and why. This document says how each
 
 The current build is a frontend prototype in `web/`. It keeps data in the browser and simulates email.
 
-A backend API is being built in the separate `ewpo-api` repository; its `docs/ARCHITECTURE.md` lists what it covers. Where the API already goes beyond the prototype, the section says so, marked **API**.
+A backend API is being built in the separate `ewpo-api` repository; its `docs/ARCHITECTURE.md` lists what it covers. A section marked **API** is built there too. An "API:" note in a section says where the API differs from the prototype or does not cover it yet. The API also runs subscription billing, which these documents do not specify.
 
 | Status | Meaning |
 |--------|---------|
 | **Built** | Behaves as described in the prototype. It still has to be rebuilt server-side |
-| **API** | Built in the backend API (`ewpo-api`), not only in the prototype |
+| **API** | Also built in the backend API (`ewpo-api`); see the section's API notes for differences |
 | **Partial** | Works in part; see section 14 |
 | **Planned** | Not implemented |
 
@@ -80,7 +80,7 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 
 ## 4. Authentication and Users
 
-### 4.1 Register and Verify (FR-001, FR-002) - Built
+### 4.1 Register and Verify (FR-001, FR-002) - Built, API
 
 | Item | Specification |
 |------|---------------|
@@ -88,7 +88,9 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 | Processing | Email is lower-cased. A verification link valid for 24 hours is sent. The account cannot log in until verified |
 | Errors | `EMAIL_TAKEN`, `WEAK_PASSWORD`, `TOKEN_INVALID`, `TOKEN_EXPIRED` (a new link is sent automatically) |
 
-### 4.2 Log In, Log Out, Reset Password (FR-001) - Built
+API: a password that breaks the rules is reported as `VALIDATION`, not `WEAK_PASSWORD`. An expired link is not resent automatically; the user asks for a new one.
+
+### 4.2 Log In, Log Out, Reset Password (FR-001) - Built, API
 
 - Login requires a verified email and, for company members, an active membership.
 - From the 5th failed attempt the account is delayed by 30 seconds, growing by 30 seconds per further failure (`RATE_LIMITED`).
@@ -96,7 +98,9 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 - A reset request always shows the same response, whether or not the address exists. The reset link is single use and valid for 1 hour.
 - Other errors: `EMAIL_NOT_VERIFIED`, `DEACTIVATED`.
 
-### 4.3 Manage Users (FR-003, FR-004, FR-005) - Built
+API: failed logins are limited per client address (10 a minute by default) rather than by a growing per-account delay. A deactivated member can still log in but cannot open that company, so `DEACTIVATED` is not used.
+
+### 4.3 Manage Users (FR-003, FR-004, FR-005) - Built, API
 
 | Action | Rules | Errors |
 |--------|-------|--------|
@@ -106,9 +110,11 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 | Change role | Not on yourself; at least one active Owner must remain | `SELF_CHANGE`, `LAST_OWNER` |
 | Deactivate or reactivate | Same limits as role change; history is kept | `SELF_CHANGE`, `LAST_OWNER` |
 
+API: revoking a pending invitation is not built yet.
+
 ## 5. Company Setup
 
-### 5.1 Create Company (FR-010, FR-014) - Built
+### 5.1 Create Company (FR-010, FR-014) - Built, API
 
 | Field | Rule |
 |-------|------|
@@ -124,7 +130,7 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 
 The creator becomes Owner. The system creates monthly periods for the current and next fiscal year, and default numbering. Base currency is IDR. The fiscal year start cannot change once journals are posted (`FY_LOCKED`).
 
-### 5.2 Onboarding (FR-011, FR-012) - Built
+### 5.2 Onboarding (FR-011, FR-012) - Built, API
 
 Order: choose a chart of accounts template, enter opening balances, invite members, done. The books are not available until onboarding is finished.
 
@@ -132,7 +138,9 @@ Order: choose a chart of accounts template, enter opening balances, invite membe
 - A template cannot replace a chart that already has journals (`COA_IN_USE`).
 - Opening balances create one balanced journal dated on the start date. A second one is rejected (`OPENING_EXISTS`) until the first is reversed.
 
-### 5.3 Document Numbering (FR-013) - Built
+API: the template is chosen when the company is created, so `COA_IN_USE` does not arise. The books are not held back until onboarding is finished; members can be invited at any time.
+
+### 5.3 Document Numbering (FR-013) - Built, API
 
 | Document | Default prefix | Number assigned when |
 |----------|----------------|----------------------|
@@ -145,7 +153,7 @@ Order: choose a chart of accounts template, enter opening balances, invite membe
 
 Default padding is 5 digits. A prefix has at most 12 characters and must differ between document types; padding is 1 to 10. Drafts have no number, so posted numbers stay gapless (BR-06).
 
-## 6. Chart of Accounts (FR-020 to FR-022) - Built
+## 6. Chart of Accounts (FR-020 to FR-022) - Built, API
 
 | Field | Rule |
 |-------|------|
@@ -163,9 +171,11 @@ Default padding is 5 digits. A prefix has at most 12 characters and must differ 
 
 System accounts: Accounts Receivable, Accounts Payable, Retained Earnings, VAT Payable, VAT Receivable, Customer Deposits. Retained Earnings is the only account in its category.
 
+API: deleting an unused account is not built yet; accounts are deactivated instead.
+
 ## 7. Journals and Periods
 
-### 7.1 Manual Journal (FR-030, FR-031) - Built
+### 7.1 Manual Journal (FR-030, FR-031) - Built, API
 
 | Item | Specification |
 |------|---------------|
@@ -178,13 +188,13 @@ System accounts: Accounts Receivable, Accounts Payable, Retained Earnings, VAT P
 
 If "save and post" fails at posting, the draft is kept. Only drafts can be edited or deleted (`NOT_DRAFT`).
 
-### 7.2 Reverse Journal (FR-033) - Built
+### 7.2 Reverse Journal (FR-033) - Built, API
 
 - Only posted manual and opening journals can be reversed here. Journals from documents are reversed by voiding the document (`SOURCE_JOURNAL`).
 - The reversal swaps debits and credits and links both journals.
 - The reversal date cannot be before the original (`REVERSAL_BEFORE_ORIGINAL`), and a journal can be reversed once (`ALREADY_REVERSED`).
 
-### 7.3 Close and Reopen Period (FR-040 to FR-043) - Built
+### 7.3 Close and Reopen Period (FR-040 to FR-043) - Built, API
 
 | Checklist item | Level |
 |----------------|-------|
@@ -203,11 +213,11 @@ If "save and post" fails at posting, the draft is kept. Only drafts can be edite
 
 ## 8. Sales
 
-### 8.1 Customers and Vendors (FR-060, FR-070) - Built
+### 8.1 Customers and Vendors (FR-060, FR-070) - Built, API
 
 Name is required. Email, if given, must be valid. Payment terms are a whole number from 0 to 365 days. Phone, address, and NPWP are optional. Contacts are deactivated, not deleted.
 
-### 8.2 Invoice (FR-061 to FR-063) - Built
+### 8.2 Invoice (FR-061 to FR-063) - Built, API
 
 | Item | Specification |
 |------|---------------|
@@ -216,11 +226,11 @@ Name is required. Email, if given, must be valid. Payment terms are a whole numb
 | Calculation | Line net = quantity x price x (1 - discount). Line tax = net x rate. Prices exclude tax |
 | Draft | Editable and deletable; no journal and no number |
 | Issue | Total above 0 and period open. Assigns the number, posts the journal, sets status Sent, then emails the customer |
-| Send failure | The posting stays; the invoice is marked as failed to send and can be resent |
+| Send failure | The posting stays; the invoice is marked as failed to send and can be resent. API: the email waits in an outbox and is retried up to 5 times; the invoice is not marked, and it can be resent |
 | PDF | Prototype: print view of an issued invoice, saved as PDF from the browser. API: the server renders the PDF (logo, company and customer with NPWP, lines, VAT, total, paid and balance due, notes, page numbers) in the company's language and date and number formats, and attaches it to the invoice email. Drafts are stamped DRAFT, voided invoices VOID, paid ones PAID |
 | Errors | `NO_LINES`, `VALIDATION`, `ACCOUNT_INACTIVE`, `NOT_DRAFT`, `PERIOD_CLOSED` |
 
-### 8.3 Customer Payment (FR-064) - Built
+### 8.3 Customer Payment (FR-064) - Built, API
 
 | Item | Specification |
 |------|---------------|
@@ -229,7 +239,7 @@ Name is required. Email, if given, must be valid. Payment terms are a whole numb
 | Excess | Recorded as a customer deposit only after confirmation (`EXCESS_NEEDS_DEPOSIT`) |
 | Result | Journal posted; invoices become Partially Paid or Paid |
 
-### 8.4 Void (FR-065) - Built
+### 8.4 Void (FR-065) - Built, API
 
 | Object | Rules |
 |--------|-------|
@@ -240,7 +250,7 @@ Owner and Accountant only.
 
 ## 9. Purchases
 
-### 9.1 Bill (FR-071, FR-072) - Built
+### 9.1 Bill (FR-071, FR-072) - Built, API
 
 Lines follow the invoice rules, using expense or asset accounts. A vendor reference already used by the same vendor triggers a duplicate warning.
 
@@ -252,17 +262,17 @@ Lines follow the invoice rules, using expense or asset accounts. A vendor refere
 | Reject | Owner, Accountant | Comment required | Back to Draft with the comment |
 | Void | Owner, Accountant | Same rules as invoice void | Void |
 
-### 9.2 Vendor Payment (FR-073) - Built
+### 9.2 Vendor Payment (FR-073) - Built, API
 
 At least one bill is required (`NO_ALLOCATION`). Each allocation is at most the bill balance, and the allocations must equal the payment amount (`ALLOCATION_MISMATCH`). There are no vendor deposits.
 
-### 9.3 Attachments (FR-074, FR-122) - API
+### 9.3 Attachments (FR-074, FR-122) - Partial, API
 
 PDF, PNG, JPEG, or WebP can be attached to journals, invoices, bills, payments, and cash transactions. The prototype limit is 1 MB; the API allows 10 MB by default and at most 20 files per record (`FILE_SIZE`, `FILE_TYPE`, `TOO_MANY_FILES`). The API checks the type from the file's contents, not its name. A SHA-256 hash is recorded on upload. Files can be removed only while the record is a draft (journal, invoice, bill not yet approved); on a posted record removal is refused (`ATTACHMENT_RETAINED`). Payments and cash transactions are posted when saved, so their files are never removed. Staff remove only files they uploaded. Deleting a draft removes its files.
 
 In the API, files are kept in self-hosted, open-source object storage (SeaweedFS, S3-compatible), not in the database. Who may add files follows who may create the record; who may see them follows who may see the record. The company data export includes every file and the logo.
 
-## 10. Cash and Bank (FR-050 to FR-052) - Built
+## 10. Cash and Bank (FR-050 to FR-052) - Built, API
 
 | Function | Rules |
 |----------|-------|
@@ -287,7 +297,7 @@ In the API, files are kept in self-hosted, open-source object storage (SeaweedFS
 
 ## 12. Reports, Dashboard, Audit
 
-### 12.1 Reports (FR-100 to FR-104) - Built
+### 12.1 Reports (FR-100 to FR-104) - Built, API
 
 All reports use posted journal lines only.
 
@@ -301,19 +311,25 @@ All reports use posted journal lines only.
 
 Every report can be exported to Excel and printed or saved as PDF from the browser.
 
-### 12.2 Dashboard (FR-110, FR-111) - Built
+API: profit and loss and the balance sheet also take a comparison period or date (FR-105). Excel export is built; PDF stays with the browser.
+
+### 12.2 Dashboard (FR-110, FR-111) - Built, API
 
 Cash balance, money in and out per month (transfers and opening balances excluded), revenue, expenses, net profit, open receivables and payables, overdue counts, and receivable aging (current, 1-30, 31-60, over 60 days). Overdue is derived from the due date and is never stored.
 
-### 12.3 Audit Trail (FR-120, FR-121) - Built
+API: profit figures are shown only to roles that may see reports. It also shows payables due within 7 days, bills awaiting approval, and days sales outstanding over the last 90 days.
+
+### 12.3 Audit Trail (FR-120, FR-121) - Built, API
 
 Read-only list for Owner, Accountant, and Viewer. Filters: user, entity, date range, action, and search text. Exportable to Excel.
+
+API: filters by user, record type, and record only. Date range, action, and text search filters and the Excel export are not built yet. Each entry records the IP address and browser of the request.
 
 ## 13. Planned Functions
 
 Specifications for Phase 2 (P1) and Phase 3 (P2). Each is **Planned** unless marked otherwise. Tax and legal rules follow the reference documents listed in [PRD section 1](01-prd.md#source-documents).
 
-### 13.1 Accounting Standard and Tax Profile (FR-015, FR-016, FR-024, FR-025) - P1, Built in part
+### 13.1 Accounting Standard and Tax Profile (FR-015, FR-016, FR-024, FR-025) - P1, Built in part, API
 
 - Built: the Owner selects PSAK, SAK EP, or SAK EMKM. Changing it after posting needs a confirmation (`STANDARD_CHANGE_NEEDS_CONFIRM`) and is recorded in the audit trail. Leaving PSAK is refused while an account uses fair value (`FAIR_VALUE_IN_USE`).
 - Built: NPWP is validated as 16 digits. PKP status enables VAT fields; VAT on a document line of a non-PKP company is refused (`NOT_PKP`).
@@ -330,7 +346,7 @@ Specifications for Phase 2 (P1) and Phase 3 (P2). Each is **Planned** unless mar
 | Posting | Net amount, VAT, and withholding lines in one journal. Example in [PRD 8.1](01-prd.md#81-automatic-tax-journal-example) |
 | Export | Data export compatible with Coretax, e-Faktur, and e-Bupot; records missing required data are listed before export |
 
-### 13.3 Period Hard Lock (FR-044, BR-11) - P1, Built
+### 13.3 Period Hard Lock (FR-044, BR-11) - P1, Built, API
 
 Owner only, on a closed period, oldest first (`NOT_CLOSED`, `EARLIER_NOT_LOCKED`), with a warning that it cannot be undone. A hard-locked period rejects postings, voids, and reopening (`PERIOD_HARD_LOCKED`). The check runs when a transaction is saved, before anything else is written. User and time are recorded.
 
@@ -346,9 +362,11 @@ Owner only, on a closed period, oldest first (`NOT_CLOSED`, `EARLIER_NOT_LOCKED`
 - Accounts without a fiscal status are listed before the calculation.
 - Deferred tax = temporary difference x corporate rate (default 22%). The journal is shown for review before posting.
 
-### 13.6 Bank Import and Reconciliation (FR-053, FR-054) - P1
+### 13.6 Bank Import and Reconciliation (FR-053, FR-054) - P1, API
 
 CSV or Excel import with a preview and error list before saving. The system suggests matches by amount and date; the user confirms each one.
+
+API: the import (CSV or `.xlsx`) checks opening balance plus lines against the closing balance (`STATEMENT_UNBALANCED`) and asks to confirm a file imported before (`DUPLICATE_STATEMENT`). A statement line matches one ledger line of the same amount. A bank fee or interest line can be recorded and matched in one step, and a line can be excluded. Reconciling needs every line matched or excluded (`LINES_UNMATCHED`) and freezes the statement until it is reopened. A matched transaction cannot be voided until it is unmatched.
 
 ### 13.7 Document Archive (FR-140 to FR-146)
 
@@ -375,12 +393,14 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 | FR-105, FR-106, FR-112, FR-124 | Comparisons, branch or project filters, trend charts, receipt OCR | P1 |
 | FR-068, FR-077, FR-083, FR-107, FR-108, FR-113, FR-126, FR-127 | Recurring invoices, multi-step approval, costing methods, report builder, notes to the financial statements (CaLK), ratios and budgets, public API, AI assistant | P2 |
 
+API, built already: comparison reports (FR-105, see 12.1); receivable and payable aging reports (part of FR-067, reminders not yet); company data export as a ZIP of CSV files with the attached files (FR-125); API keys for integrations, per company with a fixed role (part of FR-126, webhooks not yet).
+
 ## 14. Gaps Between the Prototype and the Requirements
 
 | # | Gap | Requirement |
 |---|-----|-------------|
 | 1 | No backend: data is in the browser, so tenant isolation, encryption, password hashing, and email delivery are simulated. The API provides these, except real email delivery, which waits for the choice of an email provider | NFR-021 to NFR-024 |
-| 2 | Audit records have no IP address, because the browser cannot see it | [05](05-data-model.md) |
+| 2 | Audit records have no IP address, because the browser cannot see it. The API records it | [05](05-data-model.md) |
 | 3 | PDF output relies on the browser print function. The API renders invoice PDFs itself (FR-063); reports are still printed from the browser (FR-104) | FR-063, FR-104 |
 
 ## 15. Traceability
