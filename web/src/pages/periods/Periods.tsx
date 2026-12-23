@@ -63,7 +63,7 @@ export function PeriodsPage() {
             <ol>
               {items.map((i) => (
                 <li key={i.key} className={cx('flex items-start gap-3 border-b border-line px-4 py-3', i.level === 'warning' && 'bg-warn-soft/40')}>
-                  <span aria-hidden className={cx('mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-bold', i.level === 'blocker' ? 'border-danger text-danger' : i.level === 'warning' ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
+                  <span aria-hidden className={cx('mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-xs border-2 text-[11px] font-bold', i.level === 'blocker' ? 'border-danger text-danger' : i.level === 'warning' ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
                     {i.level === 'info' ? 'i' : '!'}
                   </span>
                   <span className="flex-1">{itemText(i)}</span>

@@ -91,7 +91,7 @@ function ReportTabs() {
   return (
     <nav aria-label={t('Reports')} className="no-print mb-3 flex flex-wrap gap-1">
       {REPORT_TABS.map((r) => (
-        <NavLink key={r.to} to={r.to} className={({ isActive }) => cx('inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium', isActive ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}>
+        <NavLink key={r.to} to={r.to} className={({ isActive }) => cx('inline-flex h-7 items-center rounded-xs border px-2.5 text-xs font-semibold', isActive ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong bg-surface hover:bg-canvas')}>
           {t(r.label)}
         </NavLink>
       ))}
@@ -137,8 +137,8 @@ function SummaryCards({ items }: { items: Array<{ label: string; value: Decimal;
   return (
     <div className="no-print mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((x) => (
-        <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
-          <p className="text-xs text-muted">{x.label}</p>
+        <div key={x.label} className="border border-line-strong bg-surface px-3.5 py-2.5">
+          <p className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase">{x.label}</p>
           <p className={cx('num text-lg font-semibold', x.value.isNegative() && 'text-danger')}>{money(x.value)}</p>
           {x.note && <p className="text-xs text-muted">{x.note}</p>}
         </div>

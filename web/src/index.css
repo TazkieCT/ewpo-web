@@ -1,41 +1,69 @@
 @import 'tailwindcss';
 
-/* Ewpo design tokens, taken from the "Ewpo — Desain UI" canvas.
-   Navy navigation, dense 13px text, IBM Plex Sans for the interface and Plex
-   Mono for document numbers. Blue is for primary actions and the current
-   selection only; red, amber and green are reserved for document states. */
+/* Ewpo enterprise theme.
+   Built to read like a desktop accounting system, not a marketing site:
+   graphite application bar, light module tree, square bordered panels with
+   grey header strips, gridded tables and a status bar. Petrol is the only
+   accent, for primary actions and the current selection; red, amber and green
+   are kept for document states. Source Sans 3 for the interface, Source Code
+   Pro for document numbers and account codes. */
 @theme {
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.45;
-  --color-ink: #0f1a2a;
-  --color-muted: #5b6b7f;
-  --color-faint: #7a899e;
-  --color-line: #e1e6ed;
-  --color-line-strong: #cbd3de;
-  --color-canvas: #f3f5f8;
+  --font-sans: 'Source Sans 3', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-mono: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 0.9375rem;
+  --text-xl: 1.1875rem;
+
+  --color-ink: #1c2128;
+  --color-ink-2: #3a434d;
+  --color-muted: #5a646f;
+  --color-faint: #87919b;
+  --color-line: #dde1e5;
+  --color-line-strong: #c2c8ce;
+  --color-canvas: #eceef1;
   --color-surface: #ffffff;
-  --color-brand: #1f4fd1;
-  --color-brand-hover: #1a43b3;
-  --color-brand-soft: #eaf0fd;
-  --color-danger: #a62a17;
-  --color-danger-soft: #fbe7e3;
-  --color-warn: #8a4b00;
-  --color-warn-soft: #fdf0dd;
-  --color-ok: #0e6a44;
-  --color-ok-soft: #e3f4ea;
-  --color-info: #1f4fd1;
-  --color-info-soft: #e7eefb;
-  --color-nav: #0e1a2b;
-  --color-nav-raised: #13223a;
-  --color-nav-active: #1f3354;
-  --color-nav-line: #22334b;
-  --color-nav-text: #c9d3e0;
-  --color-nav-muted: #8796aa;
-  --radius-sm: 4px;
-  --radius-md: 5px;
-  --radius-lg: 6px;
+  --color-head: #f3f4f6;
+  --color-zebra: #fafbfb;
+
+  --color-brand: #0b5f6e;
+  --color-brand-hover: #094e5a;
+  --color-brand-soft: #e2eff1;
+  --color-brand-line: #9cc9d0;
+
+  --color-danger: #a82a1f;
+  --color-danger-soft: #fbebe9;
+  --color-warn: #8a5600;
+  --color-warn-soft: #fcf2df;
+  --color-ok: #1d6b3a;
+  --color-ok-soft: #e4f2e8;
+  --color-info: #2a5b86;
+  --color-info-soft: #e8eff6;
+
+  /* Chart series (validated pair: money in / money out). */
+  --color-series-in: #00869b;
+  --color-series-out: #c96f2b;
+
+  /* Graphite chrome: application bar and the side panels of sign-in and setup. */
+  --color-nav: #1f262e;
+  --color-nav-raised: #29313b;
+  --color-nav-active: #35404c;
+  --color-nav-line: #36404b;
+  --color-nav-text: #dde3e8;
+  --color-nav-muted: #98a3ae;
+
+  /* Light module tree on the left. */
+  --color-side: #f6f7f8;
+  --color-side-line: #dde1e5;
+  --color-side-hover: #eaedf0;
+
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
 }
 
 html {
@@ -45,10 +73,11 @@ html {
 }
 
 body {
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
+/* Columns of figures line up digit by digit. */
 .num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -56,11 +85,15 @@ body {
 
 :focus-visible {
   outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+  outline-offset: 1px;
+}
+
+::selection {
+  background: var(--color-brand-soft);
 }
 
 dialog::backdrop {
-  background: rgb(27 36 33 / 0.45);
+  background: rgb(20 26 32 / 0.5);
 }
 
 @media print {

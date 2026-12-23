@@ -87,7 +87,7 @@ function InvoicesWorkspace() {
         }
       />
       <div className="grid items-start gap-3 xl:grid-cols-[330px_minmax(0,1fr)]">
-        <section aria-label={t('Invoice list')} className={cx('min-w-0 rounded-lg border border-line bg-surface', id && 'hidden xl:block')}>
+        <section aria-label={t('Invoice list')} className={cx('min-w-0 border border-line-strong bg-surface', id && 'hidden xl:block')}>
           <div className="flex flex-col gap-2 border-b border-line p-3">
             <Input className="h-8" placeholder={t('Search number or customer')} aria-label={t('Search number or customer')} value={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
             <div role="group" aria-label={t('Status')} className="flex flex-wrap gap-1">
@@ -297,7 +297,7 @@ function InvoicePanel({ id }: { id: string }) {
             return (
               <li key={label} aria-current={i === step ? 'step' : undefined} className={cx('flex items-center', i > 0 && 'flex-1')}>
                 {i > 0 && <span aria-hidden className={cx('mx-2 h-0.5 flex-1', i <= step ? 'bg-ok' : 'bg-line-strong')} />}
-                <span aria-hidden className={cx('mr-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border-2 text-[10px]', done ? 'border-ok bg-ok text-white' : i === step ? 'border-warn' : 'border-line-strong')}>
+                <span aria-hidden className={cx('mr-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-xs border-2 text-[10px]', done ? 'border-ok bg-ok text-white' : i === step ? 'border-warn' : 'border-line-strong')}>
                   {done ? '✓' : ''}
                 </span>
                 <span className={cx('whitespace-nowrap', done ? 'text-ok' : i === step ? 'font-semibold text-warn' : 'text-muted')}>{label}</span>
@@ -307,7 +307,7 @@ function InvoicePanel({ id }: { id: string }) {
         </ol>
       )}
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden border border-line-strong bg-line md:grid-cols-5">
         <Figure label={t('Total')}>{money(inv.total)}</Figure>
         <Figure label={t('Paid')}>{issued ? money(inv.amountPaid) : '—'}</Figure>
         <Figure label={t('Balance due')} tone={status === 'overdue' ? 'text-danger' : ''}>{open ? money(balanceDue(inv)) : '—'}</Figure>

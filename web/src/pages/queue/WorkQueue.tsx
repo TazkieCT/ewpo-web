@@ -48,7 +48,7 @@ export function WorkQueuePage() {
                 type="button"
                 aria-pressed={group === g.key}
                 onClick={() => set('group', g.key)}
-                className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', group === g.key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}
+                className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', group === g.key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}
               >
                 {t(g.label)} <span className="num">{all.filter((x) => inGroup(x, g.key)).length}</span>
               </button>

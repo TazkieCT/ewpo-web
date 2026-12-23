@@ -70,7 +70,7 @@ export function CashPage() {
             <span className="block truncate font-mono text-[11px] text-muted">{[b.bankName, b.accountNumber].filter(Boolean).join(' · ') || '\u00a0'}</span>
           </button>
         ))}
-        <div className="rounded-lg border border-line bg-canvas px-3.5 py-2.5">
+        <div className="border border-line-strong bg-head px-3.5 py-2.5">
           <p className="text-xs text-muted">{t('Total cash')}</p>
           <p className="num text-lg font-semibold">
             <MoneyText value={total} />
@@ -104,7 +104,7 @@ export function CashPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
             <div role="group" aria-label={t('Filter')} className="flex gap-1">
               {([['all', 'All'], ['in', 'In'], ['out', 'Out']] as const).map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', view === key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                   {t(label)} <span className="num">{entries.filter((e) => inView(e, key)).length}</span>
                 </button>
               ))}
@@ -266,7 +266,7 @@ export function CashForm() {
       <PageHeader title={t(TYPE_TITLE[type])} back={{ to: '/cash', label: t('Cash and bank') }} />
       <div className="mb-4 flex gap-1" role="tablist">
         {(['out', 'in', 'transfer'] as const).map((k) => (
-          <Link key={k} to={`/cash/new?type=${k}`} role="tab" aria-selected={type === k} className={cx('rounded-md px-3 py-1.5 text-sm', type === k ? 'bg-ink text-white' : 'text-muted hover:bg-surface hover:text-ink')}>
+          <Link key={k} to={`/cash/new?type=${k}`} role="tab" aria-selected={type === k} className={cx('rounded-xs px-3 py-1 text-sm font-semibold', type === k ? 'bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'text-muted hover:bg-surface hover:text-ink')}>
             {t(TYPE_TITLE[k])}
           </Link>
         ))}

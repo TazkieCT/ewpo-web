@@ -66,8 +66,8 @@ export function BillList() {
           { label: t('Overdue'), value: sumOpen(all.filter((b) => isOverdue(b, today))) },
           { label: t('Awaiting approval'), value: String(waiting.length) },
         ].map((x) => (
-          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
-            <p className="text-xs text-muted">{x.label}</p>
+          <div key={x.label} className="border border-line-strong bg-surface px-3.5 py-2.5">
+            <p className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase">{x.label}</p>
             <p className="num text-lg font-semibold">{x.value}</p>
           </div>
         ))}
@@ -76,7 +76,7 @@ export function BillList() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div role="group" aria-label={t('Status')} className="flex flex-wrap gap-1">
             {BILL_VIEWS.map((v) => (
-              <button key={v.key} type="button" aria-pressed={status === v.key} onClick={() => set('status', v.key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === v.key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+              <button key={v.key} type="button" aria-pressed={status === v.key} onClick={() => set('status', v.key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', status === v.key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                 {t(v.label)} <span className="num">{all.filter((b) => matchesFilter(b, v.key, today)).length}</span>
               </button>
             ))}
@@ -279,7 +279,7 @@ export function BillDetail() {
         </Notice>
       )}
       <div className="grid items-start gap-3 xl:grid-cols-2">
-        <section aria-label={t('Vendor document')} className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
+        <section aria-label={t('Vendor document')} className="min-w-0 overflow-hidden border border-line-strong bg-surface">
           <div className="flex min-h-80 items-center justify-center bg-[#2a3443] p-4">
             {preview?.mimeType.startsWith('image/') ? (
               <img src={preview.dataUrl} alt={preview.fileName} className="max-h-[70vh] max-w-full rounded-sm bg-white" />
@@ -303,7 +303,7 @@ export function BillDetail() {
                   const next = i === reached + 1
                   return (
                     <li key={s.text} aria-current={next ? 'step' : undefined} className="flex items-center gap-2 text-xs">
-                      <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] font-semibold', done ? 'border-ok bg-ok text-white' : next ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
+                      <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-xs border-2 text-[10px] font-semibold', done ? 'border-ok bg-ok text-white' : next ? 'border-warn text-warn' : 'border-line-strong text-muted')}>
                         {done ? '✓' : i + 1}
                       </span>
                       <span className={done || next ? '' : 'text-muted'}>

@@ -190,7 +190,7 @@ export function BillForm() {
         </aside>
       </div>
       <ErrorNotice error={action.error} className="mt-3" />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-line-strong bg-surface px-3.5 py-2.5">
         <p className="max-w-md text-xs text-muted">{t('A bill affects the books only after an Accountant or Owner approves it. Attach the vendor document from the bill page.')}</p>
         <div className="flex gap-2">
           <LinkButton to="/purchases/bills">{t('Cancel')}</LinkButton>

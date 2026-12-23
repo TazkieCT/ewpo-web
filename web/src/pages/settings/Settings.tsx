@@ -33,7 +33,7 @@ export function SettingsPage() {
             aria-selected={tab === tb.key}
             type="button"
             onClick={() => setParams({ tab: tb.key })}
-            className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', tab === tb.key ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}
+            className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', tab === tb.key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong bg-surface hover:bg-canvas')}
           >
             {t(tb.label)}
           </button>

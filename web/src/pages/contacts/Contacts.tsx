@@ -59,8 +59,8 @@ export function ContactsPage({ kind }: { kind: Contact['kind'] }) {
           { label: t('Overdue'), value: money(total(docs.filter((d) => isOverdue(d, today)))) },
           { label: t('Active contacts'), value: String(all.filter((c) => c.isActive).length) },
         ].map((x) => (
-          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
-            <p className="text-xs text-muted">{x.label}</p>
+          <div key={x.label} className="border border-line-strong bg-surface px-3.5 py-2.5">
+            <p className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase">{x.label}</p>
             <p className="num text-lg font-semibold">{x.value}</p>
           </div>
         ))}
@@ -71,7 +71,7 @@ export function ContactsPage({ kind }: { kind: Contact['kind'] }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
             <div role="group" aria-label={t('Status')} className="flex gap-1">
               {([['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']] as const).map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', view === key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                   {t(label)} <span className="num">{all.filter((c) => inView(c, key)).length}</span>
                 </button>
               ))}

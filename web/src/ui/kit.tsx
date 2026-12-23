@@ -15,16 +15,16 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover border border-brand',
-  secondary: 'bg-surface text-ink border border-line-strong hover:bg-canvas',
-  danger: 'bg-surface text-danger border border-danger/40 hover:bg-danger-soft',
-  ghost: 'text-ink hover:bg-canvas border border-transparent',
+  primary: 'bg-brand text-white border border-brand-hover hover:bg-brand-hover active:bg-[#073f49]',
+  secondary: 'bg-gradient-to-b from-white to-[#f1f3f5] text-ink border border-line-strong hover:from-[#f7f8f9] hover:to-[#e9ecef] active:from-[#e6e9ec] active:to-[#e6e9ec]',
+  danger: 'bg-surface text-danger border border-danger/45 hover:bg-danger-soft',
+  ghost: 'text-ink-2 hover:bg-black/5 border border-transparent',
 }
-const sizes = { sm: 'h-8 px-2.5 text-[13px]', md: 'h-9 px-3.5 text-sm' }
+const sizes = { sm: 'h-[26px] px-2 text-[13px]', md: 'h-8 px-3 text-sm' }
 
 export function buttonClass(variant: Variant = 'secondary', size: 'sm' | 'md' = 'md'): string {
   return cx(
-    'inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+    'inline-flex items-center justify-center gap-1.5 rounded-sm font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed',
     variants[variant],
     sizes[size],
   )
@@ -41,13 +41,13 @@ export function LinkButton({ variant = 'secondary', size = 'md', className, ...r
 // ---------- Form controls ----------
 
 const control =
-  'w-full rounded-md border border-line-strong bg-surface px-2.5 text-sm text-ink placeholder:text-faint disabled:bg-canvas disabled:text-muted aria-invalid:border-danger'
+  'w-full rounded-sm border border-line-strong bg-surface px-2 text-sm text-ink shadow-[inset_0_1px_1px_rgb(0_0_0/0.04)] placeholder:text-faint hover:border-[#a9b1b9] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-head disabled:text-muted aria-invalid:border-danger aria-invalid:bg-danger-soft/40'
 
 export function Field({ label, hint, error, required, children, className }: { label: string; hint?: string; error?: string; required?: boolean; children: (id: string) => ReactNode; className?: string }) {
   const id = useId()
   return (
-    <div className={cx('flex flex-col gap-1', className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-ink">
+    <div className={cx('flex flex-col gap-0.5', className)}>
+      <label htmlFor={id} className="text-[13px] font-semibold text-ink-2">
         {label}
         {required && <span aria-hidden="true" className="text-danger"> *</span>}
       </label>
@@ -59,19 +59,19 @@ export function Field({ label, hint, error, required, children, className }: { l
 }
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cx(control, 'h-9', className)} {...rest} />
+  return <input className={cx(control, 'h-8', className)} {...rest} />
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx(control, 'h-9 pr-7', className)} {...rest}>
+    <select className={cx(control, 'h-8 pr-7', className)} {...rest}>
       {children}
     </select>
   )
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(control, 'py-2', className)} rows={3} {...rest} />
+  return <textarea className={cx(control, 'py-1.5', className)} rows={3} {...rest} />
 }
 
 // Shows the company's number format while editing stays free-form; the value
@@ -89,7 +89,7 @@ export function MoneyInput({ value, onChange, className, ...rest }: Omit<InputHT
   return (
     <input
       inputMode="decimal"
-      className={cx(control, 'h-9 text-right num', className)}
+      className={cx(control, 'h-8 text-right num', className)}
       value={text}
       onFocus={() => (focused.current = true)}
       onChange={(e) => {
@@ -110,31 +110,32 @@ export function MoneyInput({ value, onChange, className, ...rest }: Omit<InputHT
 
 export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { to: string; label: string } }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="-mx-4 -mt-3 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line-strong bg-surface px-4 py-2 lg:-mx-5 lg:px-5">
       <div className="min-w-0">
         {back && (
-          <Link to={back.to} className="mb-1 inline-block text-[13px] text-muted hover:text-ink">
-            ← {back.label}
+          <Link to={back.to} className="text-xs font-semibold text-brand hover:underline">
+            {back.label}
+            <span aria-hidden className="mx-1.5 font-normal text-faint">/</span>
           </Link>
         )}
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+        <h1 className={cx('text-xl leading-tight font-semibold text-ink', back && 'inline')}>{title}</h1>
+        {subtitle && <div className="mt-0.5 text-[13px] text-muted">{subtitle}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
     </div>
   )
 }
 
 export function Panel({ title, actions, children, className, bodyClass }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClass?: string }) {
   return (
-    <section className={cx('rounded-lg border border-line bg-surface', className)}>
+    <section className={cx('border border-line-strong bg-surface', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
+        <header className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-b border-line-strong bg-head px-3 py-1">
+          {title && <h2 className="text-xs font-bold tracking-[0.04em] text-ink-2 uppercase">{title}</h2>}
           {actions}
         </header>
       )}
-      <div className={bodyClass ?? 'p-4'}>{children}</div>
+      <div className={bodyClass ?? 'p-3'}>{children}</div>
     </section>
   )
 }
@@ -142,17 +143,17 @@ export function Panel({ title, actions, children, className, bodyClass }: { titl
 export const table = {
   wrap: 'relative overflow-x-auto',
   table: 'w-full border-collapse text-sm',
-  th: 'border-b border-line bg-canvas px-3 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap',
-  thNum: 'border-b border-line bg-canvas px-3 py-2 text-right text-xs font-semibold text-muted whitespace-nowrap',
-  td: 'border-b border-line px-3 py-2 align-top',
-  tdNum: 'border-b border-line px-3 py-2 text-right align-top num',
-  row: 'hover:bg-canvas/70',
+  th: 'h-7 border-b border-line-strong bg-head px-2.5 text-left text-[11px] font-bold tracking-[0.04em] text-muted uppercase whitespace-nowrap [&+th]:border-l [&+th]:border-l-line',
+  thNum: 'h-7 border-b border-line-strong bg-head px-2.5 text-right text-[11px] font-bold tracking-[0.04em] text-muted uppercase whitespace-nowrap [&+th]:border-l [&+th]:border-l-line',
+  td: 'border-b border-line px-2.5 py-[5px] align-top [&+td]:border-l [&+td]:border-l-line/70',
+  tdNum: 'border-b border-line px-2.5 py-[5px] text-right align-top num [&+td]:border-l [&+td]:border-l-line/70',
+  row: 'even:bg-zebra hover:!bg-brand-soft/60',
 }
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 px-4 py-8">
-      <p className="font-medium text-ink">{title}</p>
+    <div className="flex flex-col items-start gap-1.5 px-3 py-6">
+      <p className="font-semibold text-ink">{title}</p>
       {body && <p className="max-w-prose text-sm text-muted">{body}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>
@@ -161,15 +162,15 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 
 type Tone = 'danger' | 'warn' | 'ok' | 'info'
 const tones: Record<Tone, string> = {
-  danger: 'border-danger/30 bg-danger-soft text-danger',
-  warn: 'border-warn/30 bg-warn-soft text-warn',
-  ok: 'border-ok/30 bg-ok-soft text-ok',
-  info: 'border-info/25 bg-info-soft text-info',
+  danger: 'border-danger/30 border-l-danger bg-danger-soft text-danger',
+  warn: 'border-warn/30 border-l-warn bg-warn-soft text-warn',
+  ok: 'border-ok/30 border-l-ok bg-ok-soft text-ok',
+  info: 'border-info/25 border-l-info bg-info-soft text-info',
 }
 
 export function Notice({ tone = 'info', title, children, className }: { tone?: Tone; title?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cx('rounded-md border px-3 py-2 text-sm', tones[tone], className)}>
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={cx('rounded-sm border border-l-[3px] px-3 py-1.5 text-sm', tones[tone], className)}>
       {title && <p className="font-semibold">{title}</p>}
       {children && <div className={title ? 'mt-0.5' : ''}>{children}</div>}
     </div>
@@ -246,20 +247,20 @@ export function MoneyText({ value, className, strong }: { value: Money | Decimal
 // ---------- Status ----------
 
 const statusStyle: Record<string, string> = {
-  draft: 'bg-canvas text-muted border-line-strong',
-  submitted: 'bg-warn-soft text-warn border-warn/30',
-  sent: 'bg-info-soft text-info border-info/25',
-  approved: 'bg-info-soft text-info border-info/25',
-  partially_paid: 'bg-warn-soft text-warn border-warn/30',
-  paid: 'bg-ok-soft text-ok border-ok/30',
-  posted: 'bg-ok-soft text-ok border-ok/30',
-  overdue: 'bg-danger-soft text-danger border-danger/30',
-  void: 'bg-canvas text-faint border-line line-through',
-  open: 'bg-ok-soft text-ok border-ok/30',
-  closed: 'bg-canvas text-muted border-line-strong',
-  hard_locked: 'bg-ink text-white border-ink',
-  failed: 'bg-danger-soft text-danger border-danger/30',
-  reversed: 'bg-canvas text-muted border-line-strong',
+  draft: 'bg-head text-muted border-line-strong before:bg-faint',
+  submitted: 'bg-warn-soft text-warn border-warn/35 before:bg-warn',
+  sent: 'bg-info-soft text-info border-info/30 before:bg-info',
+  approved: 'bg-info-soft text-info border-info/30 before:bg-info',
+  partially_paid: 'bg-warn-soft text-warn border-warn/35 before:bg-warn',
+  paid: 'bg-ok-soft text-ok border-ok/35 before:bg-ok',
+  posted: 'bg-ok-soft text-ok border-ok/35 before:bg-ok',
+  overdue: 'bg-danger-soft text-danger border-danger/35 before:bg-danger',
+  void: 'bg-head text-faint border-line line-through before:bg-faint',
+  open: 'bg-ok-soft text-ok border-ok/35 before:bg-ok',
+  closed: 'bg-head text-muted border-line-strong before:bg-muted',
+  hard_locked: 'bg-ink text-white border-ink before:bg-white',
+  failed: 'bg-danger-soft text-danger border-danger/35 before:bg-danger',
+  reversed: 'bg-head text-muted border-line-strong before:bg-muted',
 }
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -282,7 +283,7 @@ export const STATUS_LABEL: Record<string, string> = {
 export function StatusBadge({ status }: { status: string }) {
   const t = useT()
   return (
-    <span className={cx('inline-flex items-center rounded-sm border px-1.5 py-px text-xs font-medium whitespace-nowrap', statusStyle[status] ?? statusStyle.draft)}>
+    <span className={cx('inline-flex h-5 items-center gap-1.5 rounded-xs border px-1.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap uppercase before:h-1.5 before:w-1.5 before:shrink-0', statusStyle[status] ?? statusStyle.draft)}>
       {t(STATUS_LABEL[status] ?? status)}
     </span>
   )
@@ -306,18 +307,18 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
         e.preventDefault()
         onClose()
       }}
-      className={cx('m-auto w-[calc(100%-2rem)] rounded-lg border border-line bg-surface p-0 text-ink shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')}
+      className={cx('m-auto w-[calc(100%-2rem)] rounded-sm border border-[#8e98a2] bg-surface p-0 text-ink shadow-[0_12px_32px_rgb(0_0_0/0.28)]', wide ? 'max-w-3xl' : 'max-w-lg')}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
-          <header className="flex items-center justify-between border-b border-line px-4 py-3">
-            <h2 className="text-base font-semibold">{title}</h2>
-            <button type="button" onClick={onClose} className="rounded px-2 text-lg leading-none text-muted hover:text-ink" aria-label="Close">
+          <header className="flex h-9 items-center justify-between bg-nav pr-1 pl-3 text-nav-text">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            <button type="button" onClick={onClose} className="flex h-7 w-8 items-center justify-center rounded-xs text-lg leading-none text-nav-muted hover:bg-white/10 hover:text-white" aria-label="Close">
               ×
             </button>
           </header>
-          <div className="overflow-y-auto px-4 py-4">{children}</div>
-          {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">{footer}</footer>}
+          <div className="overflow-y-auto p-4">{children}</div>
+          {footer && <footer className="flex flex-wrap justify-end gap-1.5 border-t border-line-strong bg-head px-3 py-2">{footer}</footer>}
         </div>
       )}
     </dialog>
@@ -391,11 +392,11 @@ export function ReasonDialog({
 
 export function Dl({ items }: { items: Array<[string, ReactNode]> }) {
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
+    <dl className="grid grid-cols-[max-content_1fr] border-t border-line text-sm">
       {items.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-muted">{k}</dt>
-          <dd className="min-w-0 break-words">{v || '—'}</dd>
+          <dt className="border-b border-line bg-head px-2.5 py-1 text-[13px] font-semibold text-muted">{k}</dt>
+          <dd className="min-w-0 border-b border-line px-2.5 py-1 break-words">{v || '—'}</dd>
         </div>
       ))}
     </dl>

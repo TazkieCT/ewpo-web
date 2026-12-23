@@ -25,7 +25,7 @@ export function Menu({ button, label, children, buttonClassName, panelClassName 
         {button}
       </button>
       {open && (
-        <div onClick={() => setOpen(false)} className={cx('absolute right-0 z-40 mt-1 w-64 rounded-lg border border-line-strong bg-surface p-1.5 shadow-lg', panelClassName)}>
+        <div onClick={() => setOpen(false)} className={cx('absolute right-0 z-40 mt-1 w-64 rounded-xs border border-[#9aa3ac] bg-surface py-1 text-ink shadow-[0_6px_18px_rgb(0_0_0/0.18)]', panelClassName)}>
           {children}
         </div>
       )}
@@ -33,4 +33,4 @@ export function Menu({ button, label, children, buttonClassName, panelClassName 
   )
 }
 
-export const menuItem = 'block w-full rounded px-2 py-2 text-left text-sm text-ink hover:bg-canvas'
+export const menuItem = 'block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-brand hover:text-white [&:hover_*]:text-white'

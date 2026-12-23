@@ -172,7 +172,7 @@ export function InvoiceForm() {
         </aside>
       </div>
       <ErrorNotice error={action.error} className="mt-3" />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-line-strong bg-surface px-3.5 py-2.5">
         <p className="max-w-md text-xs text-muted">{t('Approve and send numbers the invoice, posts it to the books (receivable and revenue) and emails the PDF. A draft does not affect the books.')}</p>
         <div className="flex gap-2">
           <LinkButton to="/sales/invoices">{t('Cancel')}</LinkButton>

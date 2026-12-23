@@ -45,7 +45,7 @@ export function GlobalSearch() {
   }
 
   return (
-    <div className="relative min-w-0 max-w-md flex-1">
+    <div className="relative min-w-0 max-w-sm flex-1">
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -62,15 +62,15 @@ export function GlobalSearch() {
           onKeyDown={(e) => e.key === 'Escape' && setQ('')}
           aria-label={t('Search')}
           placeholder={t('Search invoices, contacts, accounts, journals')}
-          className="h-8 w-full rounded-md border border-line-strong bg-canvas/60 px-2.5 pr-14 text-sm placeholder:text-faint"
+          className="h-7 w-full rounded-xs border border-nav-line bg-nav-raised px-2 pr-14 text-[13px] text-white placeholder:text-nav-muted focus:border-[#4fa3b0] focus:bg-[#2f3843] focus:outline-none"
         />
-        <kbd className="pointer-events-none absolute top-1.5 right-2 hidden rounded border border-line-strong bg-surface px-1 font-mono text-[11px] text-muted sm:block">Ctrl K</kbd>
+        <kbd className="pointer-events-none absolute top-1 right-1.5 hidden rounded-xs border border-nav-line px-1 font-mono text-[10.5px] text-nav-muted sm:block">Ctrl K</kbd>
       </form>
       {needle && (
-        <div className="absolute inset-x-0 z-40 mt-1 rounded-lg border border-line-strong bg-surface p-1.5 shadow-lg">
+        <div className="absolute inset-x-0 z-40 mt-1 rounded-xs border border-[#9aa3ac] bg-surface py-1 text-ink shadow-[0_6px_18px_rgb(0_0_0/0.18)]">
           {hits.length === 0 && <p className="px-2 py-2 text-sm text-muted">{t('No results.')}</p>}
           {hits.map((h) => (
-            <Link key={h.to} to={h.to} onClick={() => setQ('')} className="flex items-center justify-between gap-3 rounded px-2 py-1.5 text-sm hover:bg-canvas">
+            <Link key={h.to} to={h.to} onClick={() => setQ('')} className="flex items-center justify-between gap-3 px-3 py-1.5 text-sm hover:bg-brand-soft">
               <span className="min-w-0 truncate">{h.label}</span>
               <span className="shrink-0 text-xs text-muted">{h.kind}</span>
             </Link>

@@ -32,7 +32,7 @@ export function TaskTable({ tasks }: { tasks: Task[] }) {
             {tasks.map((task) => (
               <tr key={task.key} className={table.row}>
                 <td className={table.td}>
-                  <span className={cx('inline-flex rounded-full px-2 py-px text-[11px] font-semibold whitespace-nowrap', TONE[task.tone])}>{task.tag}</span>
+                  <span className={cx('inline-flex h-5 items-center rounded-xs border border-current/25 px-1.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap uppercase', TONE[task.tone])}>{task.tag}</span>
                 </td>
                 <td className={table.td}>
                   <span className="font-mono text-xs font-medium">{task.doc}</span>

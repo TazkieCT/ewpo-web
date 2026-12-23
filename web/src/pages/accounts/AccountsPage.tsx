@@ -80,7 +80,7 @@ export function AccountsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div role="group" aria-label={t('Status')} className="flex gap-1">
             {([['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']] as const).map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', view === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+              <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', view === key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                 {t(label)} <span className="num">{all.filter((x) => inView(x, key)).length}</span>
               </button>
             ))}

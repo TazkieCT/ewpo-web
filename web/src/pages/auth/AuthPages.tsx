@@ -11,23 +11,26 @@ import { Button, ErrorNotice, Field, fieldErrors, Input, LinkButton, Notice, use
 function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const t = useT()
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-nav px-4 py-10">
-      <div className="w-full max-w-sm rounded-lg bg-surface p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-nav bg-[radial-gradient(circle_at_50%_30%,#2b343e,transparent_70%)] px-4 py-10">
+      <div className="w-full max-w-sm overflow-hidden rounded-sm border border-black/50 bg-surface shadow-[0_16px_40px_rgb(0_0_0/0.35)]">
+        <div className="flex h-10 items-center justify-between border-b border-line-strong bg-head px-4">
           <Link to="/login" className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" className="h-7 w-7" />
-            <span className="text-base font-bold">Ewpo</span>
+            <img src="/favicon.svg" alt="" className="h-5 w-5" />
+            <span className="text-[15px] font-bold">Ewpo</span>
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">{t('Accounting')}</span>
           </Link>
           <LanguageToggle />
         </div>
-        <h1 className="text-lg font-semibold">{title}</h1>
-        {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
-        <div className="mt-5">{children}</div>
-        {footer && <div className="mt-4 border-t border-line pt-3 text-center text-sm text-muted">{footer}</div>}
+        <div className="px-5 pt-4 pb-5">
+          <h1 className="text-lg font-semibold">{title}</h1>
+          {subtitle && <div className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+          <div className="mt-4">{children}</div>
+        </div>
+        {footer && <div className="border-t border-line-strong bg-head px-5 py-2.5 text-center text-sm text-muted">{footer}</div>}
       </div>
       <p className="mt-6 max-w-sm text-center text-xs text-nav-muted">
         {t('Preview build: emails are not sent. They appear in the')}{' '}
-        <Link to="/outbox" className="text-[#a9c1ff] hover:underline">
+        <Link to="/outbox" className="text-[#7fd3dd] hover:underline">
           {t('simulated outbox')}
         </Link>
         .
@@ -376,11 +379,11 @@ export function Outbox() {
         </div>
       </div>
       {db.outbox.length === 0 ? (
-        <div className="rounded-lg border border-line bg-surface p-6 text-sm text-muted">{t('No emails yet. Register an account to receive the first verification email.')}</div>
+        <div className="border border-line-strong bg-surface p-6 text-sm text-muted">{t('No emails yet. Register an account to receive the first verification email.')}</div>
       ) : (
         <ul className="flex flex-col gap-3">
           {db.outbox.map((m) => (
-            <li key={m.id} className="rounded-lg border border-line bg-surface p-4">
+            <li key={m.id} className="border border-line-strong bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-medium">{m.subject}</p>
                 <span className="text-xs text-muted">{formatTimestamp(m.createdAt, 'dd/MM/yyyy', 'Asia/Jakarta')}</span>

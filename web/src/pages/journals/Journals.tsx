@@ -53,7 +53,7 @@ export function JournalList() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div role="group" aria-label={t('Status')} className="flex flex-wrap gap-1">
             {([['', 'All'], ['draft', 'Draft'], ['posted', 'Posted'], ['reversed', 'Reversed']] as const).map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={status === key} onClick={() => set('status', key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => set('status', key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', status === key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                 {t(label)} <span className="num">{all.filter((j) => !key || journalStatus(j) === key).length}</span>
               </button>
             ))}
@@ -197,7 +197,7 @@ export function JournalForm() {
   return (
     <>
       <PageHeader title={existing ? t('Edit draft journal') : t('New journal')} back={{ to: '/journals', label: t('Journals') }} />
-      <dl className="mb-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
+      <dl className="mb-3 grid grid-cols-2 gap-px overflow-hidden border border-line-strong bg-line md:grid-cols-4">
         {[
           { label: t('Number'), value: t('Assigned when posted') },
           { label: t('Period'), value: period ? `${periodLabel(period.startDate, lang)} · ${period.status === 'open' ? t('Open') : period.status === 'hard_locked' ? t('Hard locked') : t('Closed')}` : t('No period for this date') },

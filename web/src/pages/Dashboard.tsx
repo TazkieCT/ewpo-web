@@ -16,16 +16,16 @@ import { b, downloadExcel, n, type Cell } from './reports/export'
 type Range = 'month' | 'quarter' | 'year'
 
 const AGING = [
-  { key: 'current', label: 'Not yet due', color: 'bg-brand' },
-  { key: 'd30', label: '1–30 days', color: 'bg-[#e3a13b]' },
-  { key: 'd60', label: '31–60 days', color: 'bg-[#c96a1b]' },
-  { key: 'older', label: 'Over 60 days', color: 'bg-[#9e2a17]' },
+  { key: 'current', label: 'Not yet due', color: 'bg-[#7aa9b1]' },
+  { key: 'd30', label: '1–30 days', color: 'bg-[#e0a43a]' },
+  { key: 'd60', label: '31–60 days', color: 'bg-[#c4661f]' },
+  { key: 'older', label: 'Over 60 days', color: 'bg-[#962818]' },
 ] as const
 
-const link = 'text-xs text-brand hover:underline'
+const link = 'text-xs font-semibold text-brand hover:underline'
 
-// Dashboard (FR-110, FR-111), laid out as on the design canvas: key figures,
-// cash movement and aging, then the work queue beside balances and activity.
+// Dashboard (FR-110, FR-111): a band of key figures, cash movement and aging,
+// then the work queue beside balances and activity.
 export function Dashboard() {
   const t = useT()
   const { lang } = useLang()
@@ -119,9 +119,9 @@ export function Dashboard() {
         actions={
           <>
             {pl && (
-              <div role="group" aria-label={t('Range')} className="inline-flex overflow-hidden rounded-md border border-line-strong bg-surface text-xs">
+              <div role="group" aria-label={t('Range')} className="inline-flex overflow-hidden rounded-sm border border-line-strong bg-surface text-[13px]">
                 {ranges.map((r) => (
-                  <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={cx('h-8 border-l border-line-strong px-2.5 first:border-l-0', range === r.key ? 'bg-ink font-semibold text-white' : 'hover:bg-canvas')}>
+                  <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={cx('h-7 border-l border-line-strong px-2.5 font-semibold first:border-l-0', range === r.key ? 'bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'text-ink-2 hover:bg-head')}>
                     {r.text}
                   </button>
                 ))}
@@ -136,7 +136,7 @@ export function Dashboard() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid border border-line-strong bg-surface sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label={t('Cash and cash equivalents')} value={money(cashNow)} to="/cash">
           <Change value={cashChange} />
         </Kpi>
@@ -165,19 +165,19 @@ export function Dashboard() {
           actions={
             <span className="flex gap-3 text-xs text-muted">
               <span className="flex items-center gap-1">
-                <span aria-hidden className="h-2 w-2 rounded-sm bg-brand" /> {t('In')}
+                <span aria-hidden className="h-2.5 w-2.5 bg-series-in" /> {t('In')}
               </span>
               <span className="flex items-center gap-1">
-                <span aria-hidden className="h-2 w-2 rounded-sm bg-[#a9bdeb]" /> {t('Out')}
+                <span aria-hidden className="h-2.5 w-2.5 bg-series-out" /> {t('Out')}
               </span>
             </span>
           }
         >
-          <div role="img" aria-label={flows.map((f) => `${periodLabel(f.start, lang)}: ${t('In')} ${money(f.in)}, ${t('Out')} ${money(f.out)}`).join('; ')} className="flex h-40 justify-around border-b border-line-strong">
+          <div role="img" aria-label={flows.map((f) => `${periodLabel(f.start, lang)}: ${t('In')} ${money(f.in)}, ${t('Out')} ${money(f.out)}`).join('; ')} className="flex h-40 justify-around border-b border-ink-2 bg-[linear-gradient(to_top,var(--color-line)_1px,transparent_1px)] bg-[length:100%_25%]">
             {flows.map((f) => (
-              <div key={f.start} title={`${periodLabel(f.start, lang)}\n${t('In')} ${money(f.in)}\n${t('Out')} ${money(f.out)}`} className="flex h-full items-end gap-[3px]">
-                <div className="w-3.5 rounded-t-sm bg-brand" style={{ height: barHeight(f.in) }} />
-                <div className="w-3.5 rounded-t-sm bg-[#a9bdeb]" style={{ height: barHeight(f.out) }} />
+              <div key={f.start} title={`${periodLabel(f.start, lang)}\n${t('In')} ${money(f.in)}\n${t('Out')} ${money(f.out)}`} className="flex h-full items-end gap-[2px] px-3 hover:bg-brand-soft/50">
+                <div className="w-4 rounded-t-[4px] bg-series-in" style={{ height: barHeight(f.in) }} />
+                <div className="w-4 rounded-t-[4px] bg-series-out" style={{ height: barHeight(f.out) }} />
               </div>
             ))}
           </div>
@@ -192,7 +192,7 @@ export function Dashboard() {
         </Panel>
 
         <Panel title={t('Receivable aging')} actions={<Link to="/sales/invoices?status=open" className={link}>{t('Open invoices')}</Link>}>
-          <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-sm bg-canvas">
+          <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-head">
             {!receivable.isZero() && aging.map((a, i) => !a.amount.isZero() && <div key={a.key} className={AGING[i].color} style={{ width: `${a.amount.dividedBy(receivable).times(100).toNumber()}%` }} />)}
           </div>
           <table className={cx(table.table, 'mt-3')}>
@@ -207,7 +207,7 @@ export function Dashboard() {
               {aging.map((a, i) => (
                 <tr key={a.key}>
                   <td className={table.td}>
-                    <span aria-hidden className={cx('mr-1.5 inline-block h-2 w-2 rounded-sm', AGING[i].color)} />
+                    <span aria-hidden className={cx('mr-1.5 inline-block h-2.5 w-2.5 align-[-1px]', AGING[i].color)} />
                     {t(AGING[i].label)}
                   </td>
                   <td className={table.tdNum}>{a.count}</td>
@@ -224,20 +224,20 @@ export function Dashboard() {
           className="min-w-0"
           title={
             <>
-              {t('Work queue')} <span className="ml-1 rounded-full bg-brand-soft px-2 py-px text-[11px] font-semibold text-brand">{tasks.length}</span>
+              {t('Work queue')} <span className="ml-1 rounded-xs bg-brand px-1.5 text-[11px] font-bold text-white">{tasks.length}</span>
             </>
           }
           actions={<Link to="/queue" className={link}>{t('See all')}</Link>}
           bodyClass="p-0"
         >
-          {tasks.length === 0 ? <p className="px-4 py-6 text-sm text-muted">{t('Nothing needs attention right now. New overdue invoices, bills to approve and open periods will show up here.')}</p> : <TaskTable tasks={tasks.slice(0, 6)} />}
+          {tasks.length === 0 ? <p className="px-3 py-5 text-sm text-muted">{t('Nothing needs attention right now. New overdue invoices, bills to approve and open periods will show up here.')}</p> : <TaskTable tasks={tasks.slice(0, 6)} />}
         </Panel>
 
         <div className="flex min-w-0 flex-col gap-3">
           <Panel title={t('Account balances')} actions={<Link to="/cash" className={link}>{t('Cash and bank')}</Link>} bodyClass="p-0">
             <ul className="divide-y divide-line">
               {banks.map(({ bank, balance }) => (
-                <li key={bank.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                <li key={bank.id} className="flex items-center justify-between gap-3 px-3 py-1.5">
                   <span>
                     {bank.name}
                     {bank.accountNumber && <span className="block font-mono text-xs text-muted">{bank.accountNumber}</span>}
@@ -245,7 +245,7 @@ export function Dashboard() {
                   <span className={cx('num', balance.isNegative() && 'text-danger')}>{money(balance)}</span>
                 </li>
               ))}
-              <li className="flex items-center justify-between px-4 py-2 font-semibold">
+              <li className="flex items-center justify-between border-t border-line-strong bg-head px-3 py-1.5 font-bold">
                 <span>{t('Total cash')}</span>
                 <span className="num">{money(banks.reduce((acc, x) => acc.plus(x.balance), new Decimal(0)))}</span>
               </li>
@@ -274,9 +274,9 @@ export function Dashboard() {
 
 function Kpi({ label, value, tone, to, children }: { label: string; value: string; tone?: string; to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3.5 py-3 hover:border-line-strong">
-      <span className="text-xs text-muted">{label}</span>
-      <span className={cx('num text-[22px] leading-tight font-semibold', tone)}>{value}</span>
+    <Link to={to} className="group flex flex-col gap-0.5 border-line px-3.5 pt-2 pb-2.5 not-first:border-t hover:bg-brand-soft/40 sm:not-first:border-t-0 sm:[&:nth-child(n+3)]:border-t xl:[&:nth-child(n+3)]:border-t-0 sm:even:border-l xl:not-first:border-l">
+      <span className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase group-hover:text-brand">{label}</span>
+      <span className={cx('text-[22px] leading-tight font-semibold whitespace-nowrap', tone)}>{value}</span>
       <span className="flex flex-wrap items-center justify-between gap-x-2 text-xs">{children}</span>
     </Link>
   )

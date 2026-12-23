@@ -117,7 +117,7 @@ export function AuditPage() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label={t('Action')} className="flex flex-wrap gap-1">
           {actions.map((a) => (
-            <button key={a} type="button" aria-pressed={act === a} onClick={() => set('action', a)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', act === a ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface hover:bg-canvas')}>
+            <button key={a} type="button" aria-pressed={act === a} onClick={() => set('action', a)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', act === a ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong bg-surface hover:bg-canvas')}>
               {a ? t(ACTION_LABEL[a]) : t('All')} <span className="num">{scopedLogs.filter((l) => !a || l.action === a).length}</span>
             </button>
           ))}

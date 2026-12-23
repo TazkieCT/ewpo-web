@@ -4,7 +4,7 @@ import { logout } from '../api/auth'
 import { periodLabel } from '../domain/dates'
 import type { Permission } from '../domain/permissions'
 import { useLang, useT } from '../i18n'
-import { cx, StatusBadge } from '../ui/kit'
+import { cx } from '../ui/kit'
 import { Menu, menuItem } from '../ui/Menu'
 import { GlobalSearch } from './GlobalSearch'
 import { Icon, type IconName } from './icons'
@@ -63,17 +63,17 @@ const NAV: NavGroup[] = [
 
 export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', accountant: 'Accountant', staff: 'Staff', viewer: 'Viewer' }
 
-export function LanguageToggle({ className }: { className?: string }) {
+export function LanguageToggle({ className, dark }: { className?: string; dark?: boolean }) {
   const { lang, setLang } = useLang()
   return (
-    <div className={cx('inline-flex rounded-md border border-line-strong text-xs', className)} role="group" aria-label="Language">
+    <div className={cx('inline-flex rounded-sm border text-xs', dark ? 'border-nav-line' : 'border-line-strong', className)} role="group" aria-label="Language">
       {(['id', 'en'] as const).map((l) => (
         <button
           key={l}
           type="button"
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={cx('px-2 py-1 font-medium uppercase first:rounded-l-md last:rounded-r-md', lang === l ? 'bg-ink text-white' : 'text-muted hover:text-ink')}
+          className={cx('h-6 px-2 font-semibold uppercase', lang === l ? (dark ? 'bg-nav-active text-white' : 'bg-ink text-white') : dark ? 'text-nav-muted hover:text-white' : 'text-muted hover:text-ink')}
         >
           {l}
         </button>
@@ -89,19 +89,20 @@ function useTasks() {
   return workQueue({ db, companyId, today, userId: user?.id, can, t, lang })
 }
 
+// The module tree on the left: light, compact, one level of groups.
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT()
   const { can } = useApp()
   const taskCount = useTasks().length
   return (
-    <nav className="flex flex-col gap-3.5 px-2.5 py-3" aria-label={t('Main navigation')}>
+    <nav className="flex flex-col py-1.5" aria-label={t('Main navigation')}>
       {NAV.map((group, i) => {
         const items = group.items.filter((it) => !it.perm || can(it.perm))
         if (!items.length) return null
         const single = items.length === 1 && group.label === items[0].label
         return (
-          <div key={i} className="flex flex-col gap-px">
-            {group.label && !single && <p className="px-2 pb-1.5 text-[11px] font-semibold tracking-wide text-nav-muted uppercase">{t(group.label)}</p>}
+          <div key={i} className={cx('flex flex-col', i > 0 && 'mt-1.5 border-t border-side-line pt-1.5')}>
+            {group.label && !single && <p className="px-4 pt-1 pb-0.5 text-[11px] font-bold tracking-[0.06em] text-faint uppercase">{t(group.label)}</p>}
             {items.map((it) => (
               <NavLink
                 key={it.to}
@@ -109,12 +110,17 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 end={it.end}
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  cx('flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm', isActive ? 'bg-nav-active font-semibold text-white' : 'text-nav-text hover:bg-nav-raised')
+                  cx(
+                    'relative flex h-7 items-center gap-2 pr-3 pl-4 text-[13.5px]',
+                    isActive
+                      ? 'bg-surface font-semibold text-ink shadow-[inset_0_1px_0_var(--color-side-line),inset_0_-1px_0_var(--color-side-line)] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-brand [&_svg]:text-brand'
+                      : 'text-ink-2 hover:bg-side-hover [&_svg]:text-faint',
+                  )
                 }
               >
                 <Icon name={it.icon} />
-                <span className="flex-1">{t(it.label)}</span>
-                {it.to === '/queue' && taskCount > 0 && <span className="min-w-[18px] rounded-full bg-[#2f6bff] px-1 text-center text-[11px] font-semibold text-white">{taskCount}</span>}
+                <span className="flex-1 truncate">{t(it.label)}</span>
+                {it.to === '/queue' && taskCount > 0 && <span className="min-w-[20px] rounded-xs bg-brand px-1 text-center text-[11px] leading-4 font-bold text-white">{taskCount}</span>}
               </NavLink>
             ))}
           </div>
@@ -125,30 +131,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarColumn({ onNavigate }: { onNavigate?: () => void }) {
-  const { company } = useApp()
   const t = useT()
-  const initials = (company?.name ?? '').replace(/^(PT|CV|UD)\s+/i, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <>
-      <Link to="/" onClick={onNavigate} className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-nav-line px-4">
-        <img src="/favicon.svg" alt="" className="h-6.5 w-6.5" />
-        <span className="text-[15px] font-bold tracking-tight text-white">Ewpo</span>
-      </Link>
-      <div className="mx-3 mt-3 flex items-center gap-2.5 rounded-lg border border-nav-line bg-nav-raised px-2.5 py-2">
-        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#24426e] text-xs font-semibold text-white">
-          {initials}
-        </span>
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-sm font-semibold text-white">{company?.name}</span>
-          <span className="block text-[11px] text-nav-muted">{company?.baseCurrency ?? 'IDR'}</span>
-        </span>
-      </div>
       <div className="flex-1 overflow-y-auto">
         <Sidebar onNavigate={onNavigate} />
       </div>
-      <div className="border-t border-nav-line px-4 py-3 text-xs text-nav-muted">
-        <p>{t('Preview build: data stays in this browser.')}</p>
-        <Link to="/outbox" className="text-[#a9c1ff] hover:underline">
+      <div className="border-t border-side-line px-4 py-2 text-xs">
+        <Link to="/outbox" onClick={onNavigate} className="font-semibold text-brand hover:underline">
           {t('Simulated email outbox')}
         </Link>
       </div>
@@ -156,10 +146,12 @@ function SidebarColumn({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+const barButton = 'flex h-7 items-center gap-1.5 rounded-xs px-2 text-[13px] text-nav-text hover:bg-white/10'
+
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const t = useT()
   const { lang } = useLang()
-  const { db, companyId, today, user, role, can } = useApp()
+  const { db, company, companyId, today, user, role, can } = useApp()
   const navigate = useNavigate()
   const period = db.periods.find((p) => p.companyId === companyId && p.startDate <= today && p.endDate >= today)
   const initials = (user?.fullName ?? '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -174,19 +166,31 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const allowed = create.filter(([, , perm]) => can(perm))
   const tasks = useTasks()
   return (
-    <header className="no-print sticky top-0 z-30 flex min-h-[52px] items-center gap-3 border-b border-line bg-surface px-4">
-      <button type="button" aria-label={t('Menu')} className="rounded-md border border-line-strong p-1.5 lg:hidden" onClick={onMenu}>
+    <header className="no-print z-30 flex h-10 shrink-0 items-center gap-2 border-b border-black/40 bg-nav pr-2 pl-2 text-nav-text lg:pl-0">
+      <button type="button" aria-label={t('Menu')} className={cx(barButton, 'lg:hidden')} onClick={onMenu}>
         <Icon name="menu" />
       </button>
+      <Link to="/" className="flex h-full shrink-0 items-center gap-2 px-2 lg:w-[220px] lg:border-r lg:border-nav-line lg:px-4">
+        <img src="/favicon.svg" alt="" className="h-5 w-5" />
+        <span className="text-[15px] font-bold tracking-tight text-white">Ewpo</span>
+        <span className="hidden text-[11px] font-semibold tracking-[0.08em] text-nav-muted uppercase xl:inline">{t('Accounting')}</span>
+      </Link>
+      <div className="hidden min-w-0 shrink items-center gap-2 border-r border-nav-line pr-3 pl-1 md:flex">
+        <span className="truncate text-[13px] font-semibold text-white">{company?.name}</span>
+        <span className="rounded-xs border border-nav-line px-1 text-[10.5px] font-semibold text-nav-muted">{company?.baseCurrency ?? 'IDR'}</span>
+      </div>
       <GlobalSearch />
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1">
         {period && (
-          <Link to="/periods" className="hidden h-8 items-center gap-2 rounded-md border border-line-strong px-2.5 text-sm hover:bg-canvas md:inline-flex">
-            {periodLabel(period.startDate, lang)} <StatusBadge status={period.status} />
+          <Link to="/periods" className={cx(barButton, 'hidden md:flex')} title={t('Periods')}>
+            <span className="text-nav-muted">{t('Period')}</span>
+            <span className="font-semibold text-white">{periodLabel(period.startDate, lang)}</span>
+            <span aria-hidden className={cx('h-1.5 w-1.5', period.status === 'open' ? 'bg-[#4cc38a]' : 'bg-nav-muted')} />
+            <span className="sr-only">{period.status}</span>
           </Link>
         )}
         {allowed.length > 0 && (
-          <Menu button={<>+ {t('Create')}</>} buttonClassName="inline-flex h-8 items-center gap-1 rounded-md bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-hover">
+          <Menu button={<>+ {t('Create')}</>} panelClassName="w-56" buttonClassName="ml-1 inline-flex h-7 items-center gap-1 rounded-xs border border-[#0d7686] bg-brand px-2.5 text-[13px] font-semibold text-white hover:bg-[#0d6f80]">
             {allowed.map(([to, label]) => (
               <Link key={to} to={to} className={menuItem}>
                 {label}
@@ -197,11 +201,11 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <Menu
           label={t('Notifications')}
           panelClassName="w-72"
-          buttonClassName="relative flex h-8 w-8 items-center justify-center rounded-md border border-line-strong hover:bg-canvas"
+          buttonClassName={cx(barButton, 'relative w-8 justify-center px-0')}
           button={
             <>
               <Icon name="bell" />
-              {tasks.length > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{tasks.length}</span>}
+              {tasks.length > 0 && <span className="absolute top-0 right-0 flex h-3.5 min-w-3.5 items-center justify-center rounded-xs bg-[#d9483b] px-0.5 text-[10px] leading-none font-bold text-white">{tasks.length}</span>}
             </>
           }
         >
@@ -212,25 +216,26 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
               <span className="block truncate">{task.doc}</span>
             </Link>
           ))}
-          <Link to="/queue" className={cx(menuItem, 'text-brand')}>
+          <Link to="/queue" className={cx(menuItem, 'font-semibold text-brand')}>
             {t('See all')}
           </Link>
         </Menu>
         <Menu
           label={t('Account menu')}
-          buttonClassName="flex h-8 items-center gap-2 rounded-md px-1 hover:bg-canvas"
+          buttonClassName={cx(barButton, 'pl-1')}
           button={
             <>
-              <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[#dce6fb] text-[11px] font-bold text-brand">
+              <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-xs bg-nav-active text-[11px] font-bold text-white">
                 {initials}
               </span>
-              <span className="hidden text-left leading-tight sm:block">
-                <span className="block text-sm font-semibold">{user?.fullName}</span>
-                <span className="block text-[11px] text-muted">{role ? t(ROLE_LABEL[role]) : ''}</span>
-              </span>
+              <span className="hidden text-[13px] font-semibold sm:block">{user?.fullName}</span>
             </>
           }
         >
+          <div className="border-b border-line px-2 pt-1 pb-2">
+            <p className="text-sm font-semibold">{user?.fullName}</p>
+            <p className="text-xs text-muted">{role ? t(ROLE_LABEL[role]) : ''}</p>
+          </div>
           <div className="flex items-center justify-between px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
             <span className="text-sm text-muted">{t('Language')}</span>
             <LanguageToggle />
@@ -256,6 +261,36 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   )
 }
 
+// The strip along the bottom, as in a desktop accounting package: who is
+// working in which company and period.
+function StatusBar() {
+  const t = useT()
+  const { lang } = useLang()
+  const { db, company, companyId, today, user, role } = useApp()
+  const period = db.periods.find((p) => p.companyId === companyId && p.startDate <= today && p.endDate >= today)
+  const cell = 'flex h-full items-center gap-1.5 border-l border-line-strong px-2.5'
+  return (
+    <footer className="no-print hidden h-6 shrink-0 items-center border-t border-line-strong bg-head text-[11.5px] text-muted lg:flex">
+      <span className="flex h-full items-center gap-1.5 px-3">
+        <span aria-hidden className="h-1.5 w-1.5 bg-ok" />
+        {t('Preview build: data stays in this browser.')}
+      </span>
+      <span className="ml-auto" />
+      <span className={cell}>{company?.name}</span>
+      {period && (
+        <span className={cell}>
+          {t('Period')} <strong className="font-semibold text-ink-2">{periodLabel(period.startDate, lang)}</strong> · {t(period.status === 'open' ? 'Open' : period.status === 'closed' ? 'Closed' : 'Hard locked')}
+        </span>
+      )}
+      <span className={cell}>{company?.baseCurrency ?? 'IDR'}</span>
+      <span className={cell}>
+        {user?.fullName} · {role ? t(ROLE_LABEL[role]) : ''}
+      </span>
+      <span className={cx(cell, 'num')}>{today}</span>
+    </footer>
+  )
+}
+
 export function Shell() {
   const t = useT()
   const location = useLocation()
@@ -263,26 +298,27 @@ export function Shell() {
   useEffect(() => setOpen(false), [location.pathname])
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="no-print hidden bg-nav lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <SidebarColumn />
-      </aside>
+    <div className="flex min-h-screen flex-col lg:h-screen print:block print:h-auto">
+      <TopBar onMenu={() => setOpen(true)} />
+      <div className="flex min-h-0 flex-1">
+        <aside className="no-print hidden w-[220px] shrink-0 flex-col border-r border-line-strong bg-side lg:flex">
+          <SidebarColumn />
+        </aside>
 
-      {open && (
-        <div className="no-print fixed inset-0 z-40 lg:hidden">
-          <button type="button" className="absolute inset-0 bg-ink/40" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-nav shadow-xl">
-            <SidebarColumn onNavigate={() => setOpen(false)} />
-          </aside>
-        </div>
-      )}
+        {open && (
+          <div className="no-print fixed inset-0 z-40 lg:hidden">
+            <button type="button" className="absolute inset-0 bg-ink/40" aria-label={t('Close menu')} onClick={() => setOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 flex w-64 flex-col border-r border-line-strong bg-side shadow-xl">
+              <SidebarColumn onNavigate={() => setOpen(false)} />
+            </aside>
+          </div>
+        )}
 
-      <div className="min-w-0">
-        <TopBar onMenu={() => setOpen(true)} />
-        <main className="mx-auto max-w-[1240px] px-4 py-5 lg:px-6">
+        <main className="min-w-0 flex-1 px-4 pt-3 pb-6 lg:overflow-y-auto lg:px-5 print:overflow-visible">
           <Outlet />
         </main>
       </div>
+      <StatusBar />
     </div>
   )
 }

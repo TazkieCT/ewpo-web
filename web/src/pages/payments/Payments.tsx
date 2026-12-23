@@ -53,8 +53,8 @@ export function PaymentList({ direction }: { direction: 'in' | 'out' }) {
           { label: t('All time'), value: total(posted) },
           { label: t('Payments recorded'), value: String(posted.length) },
         ].map((x) => (
-          <div key={x.label} className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
-            <p className="text-xs text-muted">{x.label}</p>
+          <div key={x.label} className="border border-line-strong bg-surface px-3.5 py-2.5">
+            <p className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase">{x.label}</p>
             <p className="num text-lg font-semibold">{x.value}</p>
           </div>
         ))}
@@ -63,7 +63,7 @@ export function PaymentList({ direction }: { direction: 'in' | 'out' }) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div role="group" aria-label={t('Status')} className="flex gap-1">
             {([['', 'All'], ['posted', 'Posted'], ['void', 'Voided']] as const).map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)} className={cx('h-8 rounded-md border px-2.5 text-xs font-medium', status === key ? 'border-ink bg-ink text-white' : 'border-line-strong hover:bg-canvas')}>
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)} className={cx('h-7 rounded-xs border px-2.5 text-xs font-semibold', status === key ? 'border-brand bg-brand-soft text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'border-line-strong hover:bg-canvas')}>
                 {t(label)} <span className="num">{all.filter((x) => !key || x.status === key).length}</span>
               </button>
             ))}
