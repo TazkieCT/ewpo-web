@@ -155,6 +155,8 @@ export interface CashFlowLine {
 
 export interface CashFlow {
   netProfit: Decimal
+  // Depreciation and similar: fixed-asset movements with no cash behind them.
+  nonCash: Decimal
   operating: CashFlowLine[]
   investing: CashFlowLine[]
   financing: CashFlowLine[]
@@ -172,12 +174,34 @@ const INVESTING: AccountSubtype[] = ['fixed_asset']
 const FINANCING: AccountSubtype[] = ['long_term_liability', 'equity', 'retained_earnings']
 const CASH: AccountSubtype[] = ['cash', 'bank']
 
+// Fixed-asset movements in journals that touch profit and loss and no cash or
+// bank account: depreciation, write-offs, gains and losses on disposal.
+function nonCashFixed(db: DB, companyId: ID, accounts: Account[], f: Filter): Map<ID, Totals> {
+  const byId = new Map(accounts.map((a) => [a.id, a]))
+  const map = new Map<ID, Totals>()
+  for (const j of postedJournals(db, companyId, f)) {
+    const subtypes = j.lines.map((l) => byId.get(l.accountId))
+    if (!subtypes.some((a) => a && (a.type === 'revenue' || a.type === 'expense'))) continue
+    if (subtypes.some((a) => a && CASH.includes(a.subtype))) continue
+    for (const l of j.lines) {
+      if (byId.get(l.accountId)?.subtype !== 'fixed_asset') continue
+      const t = map.get(l.accountId) ?? { debit: new Decimal(0), credit: new Decimal(0) }
+      t.debit = t.debit.plus(D(l.debit))
+      t.credit = t.credit.plus(D(l.credit))
+      map.set(l.accountId, t)
+    }
+  }
+  return map
+}
+
 // Indirect method (FR-102). Opening-balance journals are treated as part of the
 // opening position, not as movements; year-end closing journals are internal
-// to equity and excluded.
+// to equity and excluded. Depreciation is added back under operating: only
+// cash spent on or received for fixed assets is investing (matches the API).
 export function cashFlow(db: DB, companyId: ID, from: ISODate, to: ISODate): CashFlow {
   const accounts = companyAccounts(db, companyId)
   const movement = accountTotals(db, companyId, { from, to, exclude: ['year_end', 'opening'] })
+  const fixedNonCash = nonCashFixed(db, companyId, accounts, { from, to, exclude: ['year_end', 'opening'] })
   const before = accountTotals(db, companyId, { to: addDays(from, -1) })
   const openingInRange = accountTotals(db, companyId, { from, to, only: ['opening'] })
   const closing = accountTotals(db, companyId, { to })
@@ -189,21 +213,23 @@ export function cashFlow(db: DB, companyId: ID, from: ISODate, to: ISODate): Cas
       return t ? acc.plus(t.credit.minus(t.debit)) : acc
     }, new Decimal(0))
 
-  const lines = (subtypes: AccountSubtype[]) =>
+  // A rise in a non-cash asset uses cash; a rise in a liability or equity provides it.
+  const credit = (m: Map<ID, Totals>, a: Account) => {
+    const t = m.get(a.id)
+    return t ? t.credit.minus(t.debit) : new Decimal(0)
+  }
+  const lines = (subtypes: AccountSubtype[], value: (a: Account) => Decimal) =>
     accounts
       .filter((a) => subtypes.includes(a.subtype))
-      .map((a) => {
-        const t = movement.get(a.id)
-        // A rise in a non-cash asset uses cash; a rise in a liability or equity provides it.
-        return { account: a, amount: t ? t.credit.minus(t.debit) : new Decimal(0) }
-      })
+      .map((a) => ({ account: a, amount: value(a) }))
       .filter((l) => !l.amount.isZero())
 
-  const operating = lines(OPERATING)
-  const investing = lines(INVESTING)
-  const financing = lines(FINANCING)
   const total = (ls: CashFlowLine[]) => ls.reduce((acc, l) => acc.plus(l.amount), new Decimal(0))
-  const operatingTotal = pl.plus(total(operating))
+  const operating = lines(OPERATING, (a) => credit(movement, a))
+  const investing = lines(INVESTING, (a) => credit(movement, a).minus(credit(fixedNonCash, a)))
+  const financing = lines(FINANCING, (a) => credit(movement, a))
+  const nonCash = total(lines(INVESTING, (a) => credit(fixedNonCash, a)))
+  const operatingTotal = pl.plus(nonCash).plus(total(operating))
   const investingTotal = total(investing)
   const financingTotal = total(financing)
   const netChange = operatingTotal.plus(investingTotal).plus(financingTotal)
@@ -215,6 +241,7 @@ export function cashFlow(db: DB, companyId: ID, from: ISODate, to: ISODate): Cas
 
   return {
     netProfit: pl,
+    nonCash,
     operating,
     investing,
     financing,

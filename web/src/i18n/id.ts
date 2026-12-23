@@ -383,6 +383,7 @@ export const id: Record<string, string> = {
   'No financing activity': 'Tidak ada aktivitas pendanaan',
   'No free account code is left in this range. Create the account in the chart of accounts first.': 'Tidak ada kode akun kosong di rentang ini. Buat akunnya di bagan akun lebih dulu.',
   'No investing activity': 'Tidak ada aktivitas investasi',
+  'Depreciation and other non-cash items': 'Penyusutan dan pos non-kas lainnya',
   'No invoices for this customer yet.': 'Belum ada faktur untuk pelanggan ini.',
   'No invoices match these filters.': 'Tidak ada faktur yang cocok dengan filter ini.',
   'No invoices yet.': 'Belum ada faktur.',

@@ -178,6 +178,22 @@ describe('procure to pay and reports', () => {
   })
 })
 
+describe('cash flow with depreciation', () => {
+  beforeEach(onboard)
+
+  it('adds depreciation back under operating; investing shows only the cash spent on the asset', async () => {
+    await createAndPostJournal({ entryDate: today, memo: 'Laptop', lines: [{ accountId: acc('1-2000'), debit: '12000000' }, { accountId: acc('1-1100'), credit: '12000000' }] })
+    await createAndPostJournal({ entryDate: today, memo: 'Depreciation', lines: [{ accountId: acc('6-5000'), debit: '1000000' }, { accountId: acc('1-2100'), credit: '1000000' }] })
+    const cf = cashFlow(db(), companyId(), today, today)
+    expect(cf.netProfit.toFixed(2)).toBe('-1000000.00')
+    expect(cf.nonCash.toFixed(2)).toBe('1000000.00')
+    expect(cf.operatingTotal.toFixed(2)).toBe('0.00')
+    expect(cf.investing.map((l) => [l.account.code, l.amount.toFixed(2)])).toEqual([['1-2000', '-12000000.00']])
+    expect(cf.netChange.toFixed(2)).toBe('-12000000.00')
+    expect(cf.reconciled).toBe(true)
+  })
+})
+
 describe('month-end close', () => {
   beforeEach(onboard)
 

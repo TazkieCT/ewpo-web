@@ -465,6 +465,7 @@ export function CashFlowReport() {
           [],
           [b(t('Operating activities'))],
           [t('Net profit'), n(cf.netProfit)],
+          ...(cf.nonCash.isZero() ? [] : [[t('Depreciation and other non-cash items'), n(cf.nonCash)]]),
           ...cells(cf.operating),
           [b(t('Net cash from operating activities')), n(cf.operatingTotal, true)],
           [b(t('Investing activities'))],
@@ -492,6 +493,14 @@ export function CashFlowReport() {
               <Amount value={cf.netProfit} />
             </td>
           </tr>
+          {!cf.nonCash.isZero() && (
+            <tr className={table.row}>
+              <td className="py-1.5 pr-3 pl-7">{t('Depreciation and other non-cash items')}</td>
+              <td className="px-4 py-1.5 text-right">
+                <Amount value={cf.nonCash} />
+              </td>
+            </tr>
+          )}
           {lineRows(cf.operating)}
           <TotalRow label={t('Net cash from operating activities')} value={cf.operatingTotal} />
           {head(t('Investing activities'))}
