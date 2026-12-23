@@ -113,8 +113,8 @@ Planned integrations from Phase 2 and 3: tax data export compatible with Coretax
 | Backend | Node.js (NestJS) or Laravel or Go | Team choice; all handle REST and background jobs |
 | Database | PostgreSQL | ACID transactions, NUMERIC type, row-level security |
 | Cache and queue | Redis | Report caching, job queue |
-| File storage | S3-compatible storage | Attachments, PDFs |
-| PDF | Server-side HTML-to-PDF | Invoice and report exports |
+| File storage | S3-compatible storage; chosen: SeaweedFS, self-hosted (Apache-2.0) | Attachments and logos; open source, runs on our own server, and any S3-compatible service can replace it |
+| PDF | Server-side PDF rendering; chosen: a PDF library (PDFKit) rather than a headless browser | Invoice PDFs attached to email, at a few MB of memory instead of several hundred; reports are printed from the browser |
 | Auth | Session or JWT with refresh tokens, argon2 or bcrypt hashing | Standard and secure |
 | Hosting | Container-based (Docker) | Portable across cloud providers |
 | CI/CD | GitHub Actions | Repository is on GitHub |
@@ -134,7 +134,7 @@ Planned integrations from Phase 2 and 3: tax data export compatible with Coretax
 | Authorization | Role-based checks per endpoint, plus company scope check |
 | Data at rest | Database and storage encryption |
 | Input | Server-side validation, parameterized queries, output encoding |
-| Files | Type and size limits, malware scan hook, signed URLs |
+| Files | Type checked from file contents, size limits, malware scan hook (planned). Downloads go through the API, so each is permission-checked and logged |
 | Audit | Append-only audit log for sensitive actions, with user, time, and IP address; document open and download logging |
 | Document integrity | SHA-256 hash of each attachment, checked on retrieval |
 | Retention | Records and attachments kept at least 10 years; older files may then move to cold storage |

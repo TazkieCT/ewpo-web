@@ -124,8 +124,12 @@ erDiagram
         string entity_type
         uuid entity_id
         string file_name
+        string content_type
+        int size_bytes
         string storage_key
         string sha256
+        uuid uploaded_by FK
+        timestamp created_at
         json tags
     }
 ```

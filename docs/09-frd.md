@@ -27,11 +27,14 @@ The [PRD](01-prd.md) says what Ewpo must do and why. This document says how each
 
 ### 1.3 Implementation Status
 
-The current build is a frontend prototype in `web/`. It keeps data in the browser, simulates email, and has no backend.
+The current build is a frontend prototype in `web/`. It keeps data in the browser and simulates email.
+
+A backend API is being built in the separate `ewpo-api` repository; its `docs/ARCHITECTURE.md` lists what it covers. Where the API already goes beyond the prototype, the section says so, marked **API**.
 
 | Status | Meaning |
 |--------|---------|
 | **Built** | Behaves as described in the prototype. It still has to be rebuilt server-side |
+| **API** | Built in the backend API (`ewpo-api`), not only in the prototype |
 | **Partial** | Works in part; see section 14 |
 | **Planned** | Not implemented |
 
@@ -113,7 +116,7 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 | NPWP | Optional; 16 digits, separators allowed. Required when the company is a PKP |
 | Accounting standard | PSAK, SAK EP (default), or SAK EMKM |
 | PKP status | Yes or no; switches VAT on |
-| Address, logo | Optional |
+| Address, logo | Optional. API: the logo is a PNG or JPEG up to 1 MB, set by the Owner, and printed on invoice PDFs |
 | Fiscal year start month | 1 to 12 |
 | Language | Indonesian or English |
 | Date format | `dd/MM/yyyy`, `yyyy-MM-dd`, or `MM/dd/yyyy` |
@@ -214,7 +217,7 @@ Name is required. Email, if given, must be valid. Payment terms are a whole numb
 | Draft | Editable and deletable; no journal and no number |
 | Issue | Total above 0 and period open. Assigns the number, posts the journal, sets status Sent, then emails the customer |
 | Send failure | The posting stays; the invoice is marked as failed to send and can be resent |
-| PDF | Print view of an issued invoice, saved as PDF from the browser |
+| PDF | Prototype: print view of an issued invoice, saved as PDF from the browser. API: the server renders the PDF (logo, company and customer with NPWP, lines, VAT, total, paid and balance due, notes, page numbers) in the company's language and date and number formats, and attaches it to the invoice email. Drafts are stamped DRAFT, voided invoices VOID, paid ones PAID |
 | Errors | `NO_LINES`, `VALIDATION`, `ACCOUNT_INACTIVE`, `NOT_DRAFT`, `PERIOD_CLOSED` |
 
 ### 8.3 Customer Payment (FR-064) - Built
@@ -253,9 +256,11 @@ Lines follow the invoice rules, using expense or asset accounts. A vendor refere
 
 At least one bill is required (`NO_ALLOCATION`). Each allocation is at most the bill balance, and the allocations must equal the payment amount (`ALLOCATION_MISMATCH`). There are no vendor deposits.
 
-### 9.3 Attachments (FR-074, FR-122) - Partial
+### 9.3 Attachments (FR-074, FR-122) - API
 
-PDF, PNG, JPEG, or WebP can be attached to journals, invoices, bills, payments, and cash transactions. The prototype limit is 1 MB (`FILE_SIZE`, `FILE_TYPE`). A SHA-256 hash is recorded on upload. Files can be removed only while the record is a draft (journal, invoice, bill not yet approved); on a posted record removal is refused (`ATTACHMENT_RETAINED`). Staff remove only files they uploaded.
+PDF, PNG, JPEG, or WebP can be attached to journals, invoices, bills, payments, and cash transactions. The prototype limit is 1 MB; the API allows 10 MB by default and at most 20 files per record (`FILE_SIZE`, `FILE_TYPE`, `TOO_MANY_FILES`). The API checks the type from the file's contents, not its name. A SHA-256 hash is recorded on upload. Files can be removed only while the record is a draft (journal, invoice, bill not yet approved); on a posted record removal is refused (`ATTACHMENT_RETAINED`). Payments and cash transactions are posted when saved, so their files are never removed. Staff remove only files they uploaded. Deleting a draft removes its files.
+
+In the API, files are kept in self-hosted, open-source object storage (SeaweedFS, S3-compatible), not in the database. Who may add files follows who may create the record; who may see them follows who may see the record. The company data export includes every file and the logo.
 
 ## 10. Cash and Bank (FR-050 to FR-052) - Built
 
@@ -349,10 +354,10 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 
 | Function | Specification | Priority |
 |----------|---------------|----------|
-| Retention | Records and attachments are kept at least 10 years; removal of an attachment on a posted record is refused. Built | P0 |
-| Integrity | Attachments encrypted; SHA-256 recorded on upload and checked on download. The hash is built; encryption needs the backend | P1 |
+| Retention | Records and attachments are kept at least 10 years; removal of an attachment on a posted record is refused. Built; API: the database itself refuses the removal, and files are copied nightly to a second location | P0 |
+| Integrity | Attachments encrypted; SHA-256 recorded on upload and checked on download. API: encrypted at rest in storage, and a file that no longer matches its hash is refused (`ATTACHMENT_CORRUPT`) | P1 |
 | Search | By account code, tax year, contact, document number, and OCR text | P1 |
-| Access log | Every open and download records user and time | P1 |
+| Access log | Every open and download records user and time. API: every attachment download is written to the audit trail | P1 |
 | Camera scan | From the mobile browser, attached to a transaction | P1 |
 | Signature and e-Meterai | Through a licensed provider | P2 |
 | Push and tracking link | Approval notifications; a status link that shows no financial data beyond the document status | P2 |
@@ -374,9 +379,9 @@ CSV or Excel import with a preview and error list before saving. The system sugg
 
 | # | Gap | Requirement |
 |---|-----|-------------|
-| 1 | No backend: data is in the browser, so tenant isolation, encryption, password hashing, and email delivery are simulated | NFR-021 to NFR-024 |
+| 1 | No backend: data is in the browser, so tenant isolation, encryption, password hashing, and email delivery are simulated. The API provides these, except real email delivery, which waits for the choice of an email provider | NFR-021 to NFR-024 |
 | 2 | Audit records have no IP address, because the browser cannot see it | [05](05-data-model.md) |
-| 3 | PDF output relies on the browser print function | FR-063, FR-104 |
+| 3 | PDF output relies on the browser print function. The API renders invoice PDFs itself (FR-063); reports are still printed from the browser (FR-104) | FR-063, FR-104 |
 
 ## 15. Traceability
 
