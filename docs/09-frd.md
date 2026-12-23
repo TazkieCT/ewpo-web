@@ -88,8 +88,6 @@ Four roles: Owner, Accountant, Staff, Viewer. The matrix is in [02 section 2](02
 | Processing | Email is lower-cased. A verification link valid for 24 hours is sent. The account cannot log in until verified |
 | Errors | `EMAIL_TAKEN`, `WEAK_PASSWORD`, `TOKEN_INVALID`, `TOKEN_EXPIRED` (a new link is sent automatically) |
 
-API: a password that breaks the rules is reported as `VALIDATION`, not `WEAK_PASSWORD`. An expired link is not resent automatically; the user asks for a new one.
-
 ### 4.2 Log In, Log Out, Reset Password (FR-001) - Built, API
 
 - Login requires a verified email and, for company members, an active membership.
@@ -98,7 +96,7 @@ API: a password that breaks the rules is reported as `VALIDATION`, not `WEAK_PAS
 - A reset request always shows the same response, whether or not the address exists. The reset link is single use and valid for 1 hour.
 - Other errors: `EMAIL_NOT_VERIFIED`, `DEACTIVATED`.
 
-API: failed logins are limited per client address (10 a minute by default) rather than by a growing per-account delay. A deactivated member can still log in but cannot open that company, so `DEACTIVATED` is not used.
+API: on top of the per-account delay, requests are also limited per client address (10 a minute by default).
 
 ### 4.3 Manage Users (FR-003, FR-004, FR-005) - Built, API
 
@@ -109,8 +107,6 @@ API: failed logins are limited per client address (10 a minute by default) rathe
 | Revoke invitation | Only pending invitations | `NOT_FOUND` |
 | Change role | Not on yourself; at least one active Owner must remain | `SELF_CHANGE`, `LAST_OWNER` |
 | Deactivate or reactivate | Same limits as role change; history is kept | `SELF_CHANGE`, `LAST_OWNER` |
-
-API: revoking a pending invitation is not built yet.
 
 ## 5. Company Setup
 
@@ -171,8 +167,6 @@ Default padding is 5 digits. A prefix has at most 12 characters and must differ 
 
 System accounts: Accounts Receivable, Accounts Payable, Retained Earnings, VAT Payable, VAT Receivable, Customer Deposits. Retained Earnings is the only account in its category.
 
-API: deleting an unused account is not built yet; accounts are deactivated instead.
-
 ## 7. Journals and Periods
 
 ### 7.1 Manual Journal (FR-030, FR-031) - Built, API
@@ -226,7 +220,7 @@ Name is required. Email, if given, must be valid. Payment terms are a whole numb
 | Calculation | Line net = quantity x price x (1 - discount). Line tax = net x rate. Prices exclude tax |
 | Draft | Editable and deletable; no journal and no number |
 | Issue | Total above 0 and period open. Assigns the number, posts the journal, sets status Sent, then emails the customer |
-| Send failure | The posting stays; the invoice is marked as failed to send and can be resent. API: the email waits in an outbox and is retried up to 5 times; the invoice is not marked, and it can be resent |
+| Send failure | The posting stays; the invoice is marked as failed to send and can be resent. API: the email waits in an outbox and is retried up to 5 times before the invoice is marked as failed |
 | PDF | Prototype: print view of an issued invoice, saved as PDF from the browser. API: the server renders the PDF (logo, company and customer with NPWP, lines, VAT, total, paid and balance due, notes, page numbers) in the company's language and date and number formats, and attaches it to the invoice email. Drafts are stamped DRAFT, voided invoices VOID, paid ones PAID |
 | Errors | `NO_LINES`, `VALIDATION`, `ACCOUNT_INACTIVE`, `NOT_DRAFT`, `PERIOD_CLOSED` |
 
@@ -323,7 +317,7 @@ API: profit figures are shown only to roles that may see reports. It also shows 
 
 Read-only list for Owner, Accountant, and Viewer. Filters: user, entity, date range, action, and search text. Exportable to Excel.
 
-API: filters by user, record type, and record only. Date range, action, and text search filters and the Excel export are not built yet. Each entry records the IP address and browser of the request.
+API: each entry also records the IP address and browser of the request.
 
 ## 13. Planned Functions
 
